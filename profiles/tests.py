@@ -269,3 +269,20 @@ class ShortlistTests(TestCase):
             reverse("save_profile", args=[self.other_profile.pk]), {"next": "http://evil.example/"}
         )
         self.assertTrue(response["Location"].startswith("/profile/"))
+
+
+class LandingPageTests(TestCase):
+    def test_root_shows_the_landing_page(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "landing.html")
+        self.assertContains(response, "System architecture")
+
+    def test_launch_button_goes_to_browse(self):
+        self.assertContains(self.client.get("/"), reverse("home"))
+        self.assertEqual(reverse("home"), "/browse/")
+
+    def test_demo_account_hidden_until_configured(self):
+        self.assertNotContains(self.client.get("/"), "Demo account for graders")
+        with self.settings(DEMO_ACCOUNT={"email": "demo@example.com", "password": "pw-123"}):
+            self.assertContains(self.client.get("/"), "demo@example.com")

@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}RoomMate Finder | University of Windsor{% endblock %}
+{% block head_extra %}<link href="{% static 'css/landing.css' %}" rel="stylesheet">{% endblock %}
+{% block content %}
+<div class="lp">
+
+<nav class="lp-jump" aria-label="Sections">
+    <div class="container">
+        <a href="#problem">Problem</a><a href="#features">Features</a><a href="#how">How it works</a>
+        <a href="#architecture">Architecture</a><a href="#testing">Testing</a><a href="#future">Future scope</a><a href="#team">Team</a>
+    </div>
+</nav>
+
+{# ================= HERO ================= #}
+<section class="lp-hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="lp-pill"><i class="bi bi-mortarboard-fill"></i> University of Windsor &middot; COMP-8347 &middot; Group 8</span>
+                <h1 class="lp-title">Find a roommate you'll <span>actually</span> get along with.</h1>
+                <p class="lp-sub">Students are matched on how they live: budget, area, sleep schedule, cleanliness and more. Every profile gets a transparent compatibility score, and contact details stay private until both sides agree.</p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a href="{% url 'home' %}" class="btn btn-coral btn-lg px-4"><i class="bi bi-rocket-takeoff"></i> Launch live app</a>
+                    {% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener" class="btn btn-outline-light btn-lg px-4"><i class="bi bi-github"></i> Source code</a>{% endif %}
+                </div>
+                <ul class="lp-trust">
+                    <li><i class="bi bi-check-circle-fill"></i> Verified students</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Private by default</li>
+                    <li><i class="bi bi-check-circle-fill"></i> English &amp; French</li>
+                </ul>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="lp-stage" aria-hidden="true">
+                    <div class="lp-win lp-win-main">
+                        <div class="lp-win-bar"><i></i><i></i><i></i><span>Find a roommate</span></div>
+                        <div class="lp-win-body">
+                            <div class="lp-search"><i class="bi bi-search"></i> Search keywords&hellip; <b>Budget</b> <b>Area</b> <b>Best match</b></div>
+                            <div class="lp-person"><div class="lp-av">AK</div><div class="lp-who"><strong>Aisha Khan <i class="bi bi-patch-check-fill"></i></strong><small>Computer Science &middot; Downtown</small><span class="lp-tag">$700/mo</span><span class="lp-tag">Early bird</span></div><div class="lp-ring" style="--p:92"><b>92%</b></div></div>
+                            <div class="lp-person"><div class="lp-av lp-av2">CL</div><div class="lp-who"><strong>Chen Li <i class="bi bi-patch-check-fill"></i></strong><small>Data Analytics &middot; Campus Area</small><span class="lp-tag">$600/mo</span><span class="lp-tag">Flexible</span></div><div class="lp-ring" style="--p:87"><b>87%</b></div></div>
+                            <div class="lp-person"><div class="lp-av lp-av3">EO</div><div class="lp-who"><strong>Emeka Okafor <i class="bi bi-patch-check-fill"></i></strong><small>Electrical Eng. &middot; South Windsor</small><span class="lp-tag">$750/mo</span><span class="lp-tag">Night owl</span></div><div class="lp-ring" style="--p:71"><b>71%</b></div></div>
+                        </div>
+                    </div>
+                    <div class="lp-float lp-float-match">
+                        <div class="lp-float-title">Why you match <b>92%</b></div>
+                        <div class="lp-bar"><span>Budget</span><div><i style="width:96%"></i></div></div>
+                        <div class="lp-bar"><span>Sleep</span><div><i style="width:100%"></i></div></div>
+                        <div class="lp-bar"><span>Cleanliness</span><div><i style="width:75%"></i></div></div>
+                        <div class="lp-bar"><span>Pets</span><div><i style="width:100%"></i></div></div>
+                    </div>
+                    <div class="lp-float lp-float-ok"><i class="bi bi-unlock-fill"></i> Request accepted<small>Contact details unlocked</small></div>
+                </div>
+                <p class="lp-caption">Illustrative preview with sample data.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ================= STATS ================= #}
+<section class="lp-stats-wrap">
+    <div class="container">
+        <div class="lp-stats">
+            <div><b>7</b><span>compatibility factors</span></div>
+            <div><b>255</b><span>automated tests</span></div>
+            <div><b>4</b><span>Django apps</span></div>
+            <div><b>2</b><span>languages</span></div>
+        </div>
+    </div>
+</section>
+
+{% if demo_account and demo_account.password %}
+<div class="container mt-4">
+    <div class="lp-demo"><i class="bi bi-key-fill"></i>
+        <div><strong>Demo account for graders</strong><span>Email <code>{{ demo_account.email }}</code> &nbsp;Password <code>{{ demo_account.password }}</code></span></div>
+        <a href="{% url 'login' %}" class="btn btn-coral">Go to login</a>
+    </div>
+</div>
+{% endif %}
+
+{# ================= PROBLEM ================= #}
+<section id="problem" class="lp-sec">
+    <div class="container">
+        <div class="lp-head"><span>The problem</span><h2>Finding a roommate shouldn't be a gamble</h2>
+            <p>Students hunt for housing across Facebook groups, Kijiji posts and group chats. There is no way to compare people, and clashing habits often end in conflict and early move-outs.</p></div>
+        <div class="row g-4">
+            <div class="col-md-4"><div class="lp-pain"><i class="bi bi-shuffle"></i><h3>Scattered listings</h3><p>Posts live in a dozen places with no common format to compare.</p></div></div>
+            <div class="col-md-4"><div class="lp-pain"><i class="bi bi-emoji-frown"></i><h3>Mismatched habits</h3><p>Sleep schedule, cleanliness and guests are discovered only after moving in.</p></div></div>
+            <div class="col-md-4"><div class="lp-pain"><i class="bi bi-question-octagon"></i><h3>Can't trust profiles</h3><p>Nothing shows whether the person is a real student.</p></div></div>
+        </div>
+    </div>
+</section>
+
+{# ================= FEATURES (walkthrough) ================= #}
+<section id="features" class="lp-sec lp-alt">
+    <div class="container">
+        <div class="lp-head"><span>Key features</span><h2>Built to answer one question: will we get along?</h2></div>
+
+        <div class="row align-items-center g-5 lp-row">
+            <div class="col-lg-5">
+                <h3>A match score you can explain</h3>
+                <p>Budget, area, sleep schedule, cleanliness, pets, smoking and guests combine into a score out of 100. Every profile shows exactly which factors helped or hurt.</p>
+                <ul class="lp-checks"><li>Calculated in plain Python, no external APIs</li><li>Per-factor breakdown on every profile</li><li>Results ranked by best match</li></ul>
+            </div>
+            <div class="col-lg-7">
+                <div class="lp-win" aria-hidden="true">
+                    <div class="lp-win-bar"><i></i><i></i><i></i><span>Profile &middot; Aisha Khan</span></div>
+                    <div class="lp-win-body">
+                        <div class="d-flex align-items-center gap-3 mb-3"><div class="lp-av lp-av-lg">AK</div><div><strong class="fs-5">Aisha Khan</strong> <span class="lp-ok"><i class="bi bi-patch-check-fill"></i> Verified Student</span><div class="small text-muted">Computer Science</div></div><div class="lp-ring ms-auto" style="--p:92"><b>92%</b></div></div>
+                        <div class="lp-bar lp-bar-lg"><span>Budget <em>$700 vs $650</em></span><div><i style="width:96%"></i></div></div>
+                        <div class="lp-bar lp-bar-lg"><span>Preferred area <em>Downtown vs Downtown</em></span><div><i style="width:100%"></i></div></div>
+                        <div class="lp-bar lp-bar-lg"><span>Sleep schedule <em>Early bird vs Flexible</em></span><div><i class="warn" style="width:60%"></i></div></div>
+                        <div class="lp-bar lp-bar-lg"><span>Cleanliness <em>4/5 vs 4/5</em></span><div><i style="width:100%"></i></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row align-items-center g-5 lp-row flex-lg-row-reverse">
+            <div class="col-lg-5">
+                <h3>Search, shortlist and compare</h3>
+                <p>Filter by keyword, budget, lifestyle and area, save the people you like, then put two side by side before you reach out.</p>
+                <ul class="lp-checks"><li>Dropdown filters and sorting</li><li>Personal shortlist with CSV export</li><li>Side-by-side comparison table</li></ul>
+            </div>
+            <div class="col-lg-7">
+                <div class="lp-win" aria-hidden="true">
+                    <div class="lp-win-bar"><i></i><i></i><i></i><span>Compare profiles</span></div>
+                    <div class="lp-win-body">
+                        <table class="lp-table">
+                            <tr><th></th><th>Aisha Khan</th><th>Chen Li</th></tr>
+                            <tr><td>Match with you</td><td>92%</td><td>87%</td></tr>
+                            <tr><td>Budget</td><td>$700/month</td><td>$600/month</td></tr>
+                            <tr><td>Preferred area</td><td>Downtown</td><td>Campus Area</td></tr>
+                            <tr><td>Sleep schedule</td><td>Early bird</td><td>Flexible</td></tr>
+                            <tr><td>Smoking</td><td>No</td><td>No</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row align-items-center g-5 lp-row">
+            <div class="col-lg-5">
+                <h3>Verified and private</h3>
+                <p>Upload a student ID and an administrator approves it, earning the Verified badge. The ID is stored outside public media, and email and phone appear only after a request is accepted.</p>
+                <ul class="lp-checks"><li>Admin-reviewed student ID</li><li>Blurred photos for guests</li><li>Request, accept, decline or withdraw</li></ul>
+            </div>
+            <div class="col-lg-7">
+                <div class="lp-flow" aria-hidden="true">
+                    <div><i class="bi bi-person-plus"></i><b>Sign up</b><small>Email &amp; password</small></div>
+                    <div><i class="bi bi-card-image"></i><b>Upload ID</b><small>Private storage</small></div>
+                    <div><i class="bi bi-patch-check"></i><b>Verified</b><small>Staff approve</small></div>
+                    <div><i class="bi bi-send"></i><b>Request</b><small>Other side accepts</small></div>
+                    <div><i class="bi bi-unlock"></i><b>Contact</b><small>Details unlock</small></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ================= HOW IT WORKS ================= #}
+<section id="how" class="lp-sec">
+    <div class="container">
+        <div class="lp-head"><span>How it works</span><h2>From sign-up to roommate in four steps</h2></div>
+        <div class="lp-steps">
+            <div><em>1</em><h3>Sign up &amp; verify</h3><p>Create an account, add a photo and upload your student ID.</p></div>
+            <div><em>2</em><h3>Set preferences</h3><p>Budget, area, sleep schedule, cleanliness and pets.</p></div>
+            <div><em>3</em><h3>See match scores</h3><p>Profiles are ranked by compatibility with you.</p></div>
+            <div><em>4</em><h3>Send a request</h3><p>Once accepted, contact details are shared.</p></div>
+        </div>
+    </div>
+</section>
+
+{# ================= ARCHITECTURE ================= #}
+<section id="architecture" class="lp-sec lp-dark">
+    <div class="container">
+        <div class="lp-head"><span>System architecture</span><h2>How it is built</h2>
+            <p>A server-rendered Django application split into four focused apps, one per area of responsibility.</p></div>
+        <div class="lp-arch" aria-label="Architecture diagram">
+            <div class="lp-layer"><label>Presentation</label><div class="lp-nodes"><span>Django templates</span><span>Bootstrap 5</span><span>EN / FR switch</span><span>Light / dark mode</span></div></div>
+            <div class="lp-down"><i class="bi bi-arrow-down"></i></div>
+            <div class="lp-layer"><label>Application (Django 5.2)</label>
+                <div class="lp-nodes">
+                    <span class="app"><b>accounts</b>auth, profile CRUD, ID upload</span>
+                    <span class="app"><b>profiles</b>search, matching, shortlist</span>
+                    <span class="app"><b>matches</b>requests, history, contact</span>
+                    <span class="app"><b>panel</b>admin dashboard /admin/</span>
+                </div>
+            </div>
+            <div class="lp-down"><i class="bi bi-arrow-down"></i></div>
+            <div class="lp-layer"><label>Data</label><div class="lp-nodes"><span>SQLite</span><span>media/ (photos)</span><span>private_media/ (student IDs)</span><span>JSON fixtures</span></div></div>
+        </div>
+        <div class="lp-tech"><span>Python</span><span>Django 5.2</span><span>SQLite</span><span>Bootstrap 5</span><span>HTML / CSS / JS</span><span>Django i18n</span><span>Git &amp; GitHub</span></div>
+    </div>
+</section>
+
+{# ================= TESTING ================= #}
+<section id="testing" class="lp-sec">
+    <div class="container">
+        <div class="lp-head"><span>Testing &amp; validation</span><h2>255 automated tests</h2>
+            <p>Run everything with <code>python manage.py test</code>. Coverage includes edge cases such as empty searches, invalid filters, wrong logins, duplicate sign-ups, oversized uploads and duplicate requests.</p></div>
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-7">
+                <div class="lp-chart">
+                    <div><span>accounts</span><div><i style="width:100%"></i></div><b>71</b></div>
+                    <div><span>translations</span><div><i style="width:61%"></i></div><b>43</b></div>
+                    <div><span>matches</span><div><i style="width:54%"></i></div><b>38</b></div>
+                    <div><span>site &amp; security</span><div><i style="width:52%"></i></div><b>37</b></div>
+                    <div><span>profiles</span><div><i style="width:48%"></i></div><b>34</b></div>
+                    <div><span>admin panel</span><div><i style="width:45%"></i></div><b>32</b></div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <ul class="lp-checks">
+                    <li>Student IDs readable by administrators only</li>
+                    <li>Open-redirect protection on every <code>next</code> link</li>
+                    <li>CSV formula-injection guard on exports</li>
+                    <li>Database constraints block self and duplicate requests</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ================= FUTURE ================= #}
+<section id="future" class="lp-sec lp-alt">
+    <div class="container">
+        <div class="lp-head"><span>Reflection</span><h2>Limitations &amp; future scope</h2></div>
+        <div class="row g-4">
+            <div class="col-md-6"><div class="lp-card"><h3><i class="bi bi-exclamation-triangle"></i> Current limitations</h3>
+                <ul><li>SQLite and console email suit a demo, not production.</li><li>Verification is manual: an admin reviews each ID.</li><li>No in-app messaging yet.</li></ul></div></div>
+            <div class="col-md-6"><div class="lp-card"><h3><i class="bi bi-lightbulb"></i> With more time</h3>
+                <ul><li>In-app chat once a request is accepted.</li><li>Weighted preferences, so users choose what matters most.</li><li>PostgreSQL, real email delivery and cloud deployment.</li></ul></div></div>
+        </div>
+    </div>
+</section>
+
+{# ================= TEAM ================= #}
+<section id="team" class="lp-sec">
+    <div class="container">
+        <div class="lp-head"><span>Team</span><h2>Group 8</h2></div>
+        <div class="row g-4">
+            <div class="col-md-4"><div class="lp-member"><div class="lp-av lp-av-lg">MA</div><h3>Mohammed Adil</h3><p>Profiles, search and matching</p></div></div>
+            <div class="col-md-4"><div class="lp-member"><div class="lp-av lp-av-lg lp-av2">NF</div><h3>Nazim Ali Firdous</h3><p>Authentication and uploads</p></div></div>
+            <div class="col-md-4"><div class="lp-member"><div class="lp-av lp-av-lg lp-av3">AK</div><h3>Alyan Khowaja</h3><p>Requests, history and design</p></div></div>
+        </div>
+        <p class="lp-credit">COMP-8347 Internet Applications and Distributed Systems &middot; University of Windsor &middot; Fall 2026.
+            Built with <a href="https://www.djangoproject.com/" target="_blank" rel="noopener">Django</a>,
+            <a href="https://getbootstrap.com/" target="_blank" rel="noopener">Bootstrap</a> and
+            <a href="https://icons.getbootstrap.com/" target="_blank" rel="noopener">Bootstrap Icons</a>.</p>
+    </div>
+</section>
+
+<section class="lp-cta">
+    <div class="container text-center">
+        <h2>See it in action</h2>
+        <p>No account needed to browse. Sign up to see scores and send requests.</p>
+        <a href="{% url 'home' %}" class="btn btn-coral btn-lg px-4">Launch live app</a>
+        {% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener" class="btn btn-outline-light btn-lg px-4 ms-2">View source code</a>{% endif %}
+    </div>
+</section>
+</div>
+{% endblock %}

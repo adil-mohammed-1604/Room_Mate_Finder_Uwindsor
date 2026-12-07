@@ -1,8 +1,9 @@
 # Owner: Mohammed Adil
 import csv
 
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from accounts.guest import member_required
 from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -52,6 +53,14 @@ SORT_ORDER = {
 def _my_profile(user):
     # Safe lookup: returns None for guests or users without a profile
     return getattr(user, "profile", None) if user.is_authenticated else None
+
+
+def landing(request):
+    """Project landing page shown first at "/": what the app is, how it was built, and how to try it."""
+    return render(request, "landing.html", {
+        "demo_account": getattr(settings, "DEMO_ACCOUNT", None),
+        "repo_url": getattr(settings, "REPO_URL", ""),
+    })
 
 
 class HomeView(ListView):
@@ -186,7 +195,7 @@ def _back(request, fallback_pk):
     return redirect("profile_detail", pk=fallback_pk)
 
 
-@login_required
+@member_required
 @require_POST
 def save_profile(request, pk):
     profile = get_object_or_404(Profile, pk=pk)
@@ -200,7 +209,7 @@ def save_profile(request, pk):
     return _back(request, pk)
 
 
-@login_required
+@member_required
 @require_POST
 def unsave_profile(request, pk):
     SavedProfile.objects.filter(user=request.user, profile_id=pk).delete()
@@ -208,7 +217,7 @@ def unsave_profile(request, pk):
     return _back(request, pk)
 
 
-@login_required
+@member_required
 def saved_list(request):
     saved = SavedProfile.objects.filter(user=request.user).select_related(
         "profile__user", "profile__preferred_area", "profile__lifestyle"
@@ -225,7 +234,7 @@ def _csv_response(filename):
     return response
 
 
-@login_required
+@member_required
 def saved_export(request):
     """Download the shortlist as a CSV file (no contact details are included)."""
     saved = SavedProfile.objects.filter(user=request.user).select_related(
@@ -245,7 +254,7 @@ def saved_export(request):
     return response
 
 
-@login_required
+@member_required
 def compare_profiles(request):
     """Side-by-side table of exactly two profiles, chosen with ?ids=1&ids=2."""
     ids = []

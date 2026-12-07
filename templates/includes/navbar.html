@@ -1,7 +1,7 @@
 {% load i18n %}
 <nav class="navbar navbar-expand-lg navbar-dark rf-navbar">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="{% url 'home' %}">
+        <a class="navbar-brand fw-bold" href="{% url 'landing' %}">
             <i class="bi bi-house-heart-fill"></i> RoomMate Finder
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
@@ -9,30 +9,35 @@
         </button>
         <div class="collapse navbar-collapse" id="mainNav">
             <ul class="navbar-nav me-auto">
-                <li class="nav-item"><a class="nav-link" href="{% url 'home' %}">{% trans "Home" %}</a></li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'landing' %}">{% trans "Home" %}</a></li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'home' %}">{% trans "Browse profiles" %}</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'about' %}">{% trans "About" %}</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'contact' %}">{% trans "Contact" %}</a></li>
             </ul>
             <ul class="navbar-nav align-items-lg-center">
-                {% if user.is_authenticated %}
+                {% if user.is_authenticated and not user.is_guest %}
                     {% if user.profile %}
                         <li class="nav-item"><a class="nav-link" href="{% url 'profile_detail' user.profile.pk %}">{% trans "My profile" %}</a></li>
                     {% else %}
                         <li class="nav-item"><a class="nav-link" href="{% url 'profile_create' %}">{% trans "Create profile" %}</a></li>
                     {% endif %}
-                    {% if user.is_staff %}
-                        <li class="nav-item"><a class="nav-link" href="{% url 'panel:dashboard' %}"><i class="bi bi-speedometer2"></i> {% trans "Staff panel" %}</a></li>
+                    {% if user.is_superuser %}
+                        <li class="nav-item"><a class="nav-link" href="{% url 'panel:dashboard' %}"><i class="bi bi-speedometer2"></i> {% trans "Admin panel" %}</a></li>
                     {% endif %}
                     <li class="nav-item"><a class="nav-link" href="{% url 'request_inbox' %}">{% trans "Requests" %}{% if pending_requests %} <span class="badge rounded-pill bg-danger" title="{% trans 'Pending requests waiting for you' %}">{{ pending_requests }}</span>{% endif %}</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'saved_list' %}">{% trans "Shortlist" %}</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'history' %}">{% trans "History" %}</a></li>
                     <li class="nav-item">
-                        <form method="post" action="{% url 'logout' %}" class="d-inline">
+                        <form method="post" action="{% url 'logout' %}" class="d-inline" data-api-url="{% url 'api_logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-outline-light btn-sm ms-lg-2">{% trans "Logout" %}</button>
                         </form>
                     </li>
                 {% else %}
+                    {% if user.is_guest %}
+                        <li class="nav-item"><span class="badge text-bg-warning me-lg-2" title="{% trans 'Browse-only access' %}">{% trans "Guest" %}</span></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'history' %}">{% trans "History" %}</a></li>
+                    {% endif %}
                     <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">{% trans "Login" %}</a></li>
                     <li class="nav-item"><a class="btn btn-coral btn-sm ms-lg-2" href="{% url 'signup' %}">{% trans "Sign up" %}</a></li>
                 {% endif %}

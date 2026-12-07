@@ -5,7 +5,7 @@
 <section class="rf-hero py-5">
     <div class="container text-center">
         <h1 class="display-5 fw-bold">{% trans "Find a roommate you'll actually get along with" %}</h1>
-        <form method="get" class="row g-2 justify-content-center mt-4">
+        <form method="get" class="rf-search row g-2 justify-content-center mt-4 mx-auto">
             <div class="col-12 col-md-3">
                 <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="{% trans 'Search keywords...' %}">
             </div>
@@ -47,7 +47,7 @@
     </div>
 </section>
 
-<div class="container py-4">
+<div class="container py-5">
     {% if not user.is_authenticated %}
         <div class="alert alert-info">
             {% blocktrans trimmed %}You are browsing as a guest: limited results and blurred photos.{% endblocktrans %}
@@ -56,10 +56,10 @@
         </div>
 
         <div class="row g-3 mb-4 text-center">
-            <div class="col-6 col-md-3"><i class="bi bi-person-plus fs-2"></i><h6 class="mt-2">{% trans "1. Sign up &amp; verify" %}</h6><p class="small text-muted">{% trans "Create an account, upload a photo and student ID." %}</p></div>
-            <div class="col-6 col-md-3"><i class="bi bi-sliders fs-2"></i><h6 class="mt-2">{% trans "2. Set preferences" %}</h6><p class="small text-muted">{% trans "Budget, area, sleep schedule, cleanliness, pets." %}</p></div>
-            <div class="col-6 col-md-3"><i class="bi bi-percent fs-2"></i><h6 class="mt-2">{% trans "3. See match scores" %}</h6><p class="small text-muted">{% trans "Profiles ranked by compatibility." %}</p></div>
-            <div class="col-6 col-md-3"><i class="bi bi-send fs-2"></i><h6 class="mt-2">{% trans "4. Send a request" %}</h6><p class="small text-muted">{% trans "Contact details are shared once accepted." %}</p></div>
+            <div class="col-6 col-md-3"><div class="rf-step"><i class="bi bi-person-plus fs-3"></i><h6 class="mt-3">{% trans "1. Sign up &amp; verify" %}</h6><p class="small text-muted mb-0">{% trans "Create an account, upload a photo and student ID." %}</p></div></div>
+            <div class="col-6 col-md-3"><div class="rf-step"><i class="bi bi-sliders fs-3"></i><h6 class="mt-3">{% trans "2. Set preferences" %}</h6><p class="small text-muted mb-0">{% trans "Budget, area, sleep schedule, cleanliness, pets." %}</p></div></div>
+            <div class="col-6 col-md-3"><div class="rf-step"><i class="bi bi-percent fs-3"></i><h6 class="mt-3">{% trans "3. See match scores" %}</h6><p class="small text-muted mb-0">{% trans "Profiles ranked by compatibility." %}</p></div></div>
+            <div class="col-6 col-md-3"><div class="rf-step"><i class="bi bi-send fs-3"></i><h6 class="mt-3">{% trans "4. Send a request" %}</h6><p class="small text-muted mb-0">{% trans "Contact details are shared once accepted." %}</p></div></div>
         </div>
     {% endif %}
 
@@ -79,15 +79,15 @@
     <div class="row g-4">
         {% for p in profiles %}
         <div class="col-12 col-md-6 col-lg-4">
-            <div class="card h-100 shadow-sm">
+            <div class="card h-100 shadow-sm rf-profile-card">
                 <div class="text-center pt-3">
                     {% if p.photo %}
-                        <img src="{{ p.photo.url }}" alt="" class="rounded-circle {% if not user.is_authenticated %}rf-blur{% endif %}" width="96" height="96" style="object-fit:cover;">
+                        <img src="{{ p.photo.url }}" alt="" class="rf-avatar {% if not user.is_authenticated %}rf-blur{% endif %}" width="96" height="96" style="object-fit:cover;">
                     {% else %}
-                        <i class="bi bi-person-circle display-3 text-secondary {% if not user.is_authenticated %}rf-blur{% endif %}"></i>
+                        <i class="bi bi-person-circle rf-avatar text-secondary {% if not user.is_authenticated %}rf-blur{% endif %}"></i>
                     {% endif %}
                 </div>
-                <div class="card-body">
+                <div class="card-body text-center pt-2">
                     <h5 class="card-title">
                         {{ p.full_name }}
                         {% if p.is_verified %}<span class="badge bg-success ms-1"><i class="bi bi-patch-check"></i> {% trans "Verified" %}</span>{% endif %}
@@ -98,9 +98,9 @@
                         <span class="badge bg-secondary mb-2">{% trans "Log in to see match %" %}</span>
                     {% endif %}
                     <p class="text-muted small mb-2">{% if p.program %}{{ p.program }}{% else %}{% trans "Program not set" %}{% endif %}</p>
-                    <span class="badge bg-light text-dark border">{% blocktrans with amount=p.budget %}${{ amount }}/mo{% endblocktrans %}</span>
-                    {% if p.preferred_area %}<span class="badge bg-light text-dark border">{{ p.preferred_area }}</span>{% endif %}
-                    {% if p.lifestyle %}<span class="badge bg-light text-dark border">{{ p.lifestyle.get_sleep_schedule_display }}</span>{% endif %}
+                    <span class="rf-chip">{% blocktrans with amount=p.budget %}${{ amount }}/mo{% endblocktrans %}</span>
+                    {% if p.preferred_area %}<span class="rf-chip">{{ p.preferred_area }}</span>{% endif %}
+                    {% if p.lifestyle %}<span class="rf-chip">{{ p.lifestyle.get_sleep_schedule_display }}</span>{% endif %}
                 </div>
                 <div class="card-footer bg-transparent border-0 pb-3">
                     <a href="{% url 'profile_detail' p.pk %}" class="btn btn-outline-primary btn-sm w-100">{% trans "View profile" %}</a>
