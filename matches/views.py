@@ -5,6 +5,8 @@ from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+
+from accounts.guest import member_required
 from django.db.models import Count
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
@@ -20,7 +22,7 @@ from roommate_finder.csv_utils import safe_cell
 from .forms import ContactForm, RoommateRequestForm
 from .models import RoommateRequest, VisitLog
 from .notifications import notify_new_request, notify_response
-@login_required
+@member_required
 def send_request(request, profile_id):
     target = get_object_or_404(Profile, pk=profile_id)
 
@@ -54,7 +56,7 @@ def send_request(request, profile_id):
     return render(request, "matches/send_request.html", {"form": form, "target": target})
 
 
-@login_required
+@member_required
 def request_inbox(request):
     sent = RoommateRequest.objects.filter(sender=request.user).select_related("receiver__profile")
     received = RoommateRequest.objects.filter(receiver=request.user).select_related(
@@ -74,19 +76,19 @@ def _respond(request, pk, new_status, **lookup):
     return redirect("request_inbox")
 
 
-@login_required
+@member_required
 @require_POST
 def accept_request(request, pk):
     return _respond(request, pk, "accepted", receiver=request.user)
 
 
-@login_required
+@member_required
 @require_POST
 def decline_request(request, pk):
     return _respond(request, pk, "declined", receiver=request.user)
 
 
-@login_required
+@member_required
 @require_POST
 def withdraw_request(request, pk):
     return _respond(request, pk, "withdrawn", sender=request.user)

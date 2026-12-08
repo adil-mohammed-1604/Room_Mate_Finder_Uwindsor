@@ -31,7 +31,6 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -41,13 +40,12 @@ INSTALLED_APPS = [
     "profiles",   # Mohammed Adil: profiles, search, matching, shortlist
     "accounts",   # Nazim Ali Firdous: auth, profile forms, uploads
     "matches",    # Alyan Khowaja: requests, history, contact, design
-    "panel",      # Custom staff panel at /manage/
+    "panel",      # Admin panel at /admin/ (superusers only; replaces the Django admin)
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.locale.LocaleMiddleware",  # picks English/French from the language cookie
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -94,6 +92,14 @@ DATABASES = {
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
+# Passwords are never stored in plain text: Django salts and hashes them (PBKDF2-SHA256,
+# 1,000,000 iterations) via user.set_password(). The first hasher is used for new passwords;
+# the others only let older hashes still verify and be upgraded on the next login.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
@@ -114,8 +120,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 LANGUAGE_CODE = "en"
-LANGUAGES = [("en", "English"), ("fr", "Français")]
-LOCALE_PATHS = [BASE_DIR / "locale"]  # our French translations live in locale/fr/
+LANGUAGES = [("en", "English")]
 
 TIME_ZONE = "America/Toronto"
 
@@ -148,27 +153,58 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
-# Password reset emails are printed in the terminal (no email service needed)
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Email (password reset, request notices).
+# Secrets live in a git-ignored .env file in the project root (see .env.example).
+# With no EMAIL_HOST_USER set, emails are printed in the terminal instead of being sent.
+def _load_env_file():
+    import os
+    env_path = BASE_DIR / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file()
+import os  # noqa: E402
+
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").replace(" ", "")
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 15
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Branding and email customization: change these values, no template edits needed
 SITE_NAME = "RoomMate Finder"
 SUPPORT_EMAIL = "hello@roommatefinder.example"
-DEFAULT_FROM_EMAIL = f"{SITE_NAME} <{SUPPORT_EMAIL}>"
+# Gmail only sends from the authenticated account, so use it as the sender when configured
+DEFAULT_FROM_EMAIL = f"{SITE_NAME} <{EMAIL_HOST_USER or SUPPORT_EMAIL}>"
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # password reset links stay valid for 24 hours
+
+# Landing page extras. Fill DEMO_ACCOUNT so graders can log in without signing up, e.g.
+# DEMO_ACCOUNT = {"email": "aisha_k@example.com", "password": "the-password-you-set"}
+DEMO_ACCOUNT = None
+REPO_URL = "https://github.com/adil-mohammed-1604/Room_Mate_Finder_Uwindsor"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Staff panel (/manage/) and the styled /admin/ pages: change these values to restyle them.
+# Admin panel (/admin/): change these values to restyle them.
 # Colours are any CSS colour. Missing keys fall back to panel/context_processors.py.
 PANEL_THEME = {
     "brand_name": "RoomMate Admin",
-    "primary": "#1E3A5F",      # sidebar, headings, main buttons
-    "accent": "#FF6B6B",       # active menu item, chart bars, icons
-    "background": "#F4F7FB",   # page background
+    "primary": "#005596",      # sidebar, headings, main buttons (University of Windsor blue)
+    "accent": "#E6BC00",       # active menu item, chart bars, icons (Windsor gold)
+    "background": "#F3F6FA",   # page background
     "surface": "#FFFFFF",      # cards and tables
     "text": "#1F2933",
     "radius": "12px",          # roundness of cards and buttons

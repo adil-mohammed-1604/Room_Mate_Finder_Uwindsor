@@ -1,0 +1,16 @@
+{% load i18n %}
+{% comment %}
+One form field for the login / sign-up / password pages (label, icon, input, errors).
+   Usage: include "includes/auth_field.html" with field=form.email icon="bi-envelope"
+   Add toggle=True to get a show/hide button on password fields. Edit this file to restyle every field.
+{% endcomment %}
+<div class="mb-3">
+    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="bi {{ icon }}"></i></span>
+        {{ field }}
+        {% if toggle %}<button type="button" class="btn btn-outline-secondary" data-toggle-password aria-label="{% trans 'Show or hide password' %}"><i class="bi bi-eye"></i></button>{% endif %}
+    </div>
+    {% for e in field.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+</div>

@@ -1,4 +1,4 @@
-"""Describes every screen of the staff panel.
+"""Describes every screen of the admin panel (/admin/).
 
 To add a table to the panel, add one entry to CONFIG (and, if you like, to SECTIONS
 for the sidebar). No view or template code is needed.
@@ -24,9 +24,9 @@ CONFIG = {
     "users": {
         "model": User, "title": _("Users"), "icon": "bi-person-badge",
         "add": _("Add user"), "edit": _("Edit user"), "delete": _("Delete user"),
-        "columns": ["email", "first_name", "last_name", "is_staff", "is_active", "date_joined"],
+        "columns": ["email", "first_name", "last_name", "is_superuser", "is_active", "date_joined"],
         "search": ["email", "first_name", "last_name"],
-        "filters": ["is_staff", "is_active", "is_superuser"],
+        "filters": ["is_active", "is_superuser"],
         "order": "-date_joined", "can_create": True, "can_edit": True, "avatar": True,
     },
     "profiles": {

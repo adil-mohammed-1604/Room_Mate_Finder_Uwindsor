@@ -36,7 +36,6 @@
         </nav>
         <div class="panel-sidebar-foot">
             <a class="panel-link" href="{% url 'home' %}"><i class="bi bi-box-arrow-up-left"></i> {% trans "View site" %}</a>
-            <a class="panel-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> {% trans "Django admin" %}</a>
         </div>
     </aside>
     <div class="panel-backdrop" onclick="document.getElementById('panelSidebar').classList.remove('open')"></div>
@@ -49,7 +48,6 @@
             </button>
             <div class="ms-auto d-flex align-items-center gap-2">
                 <span class="panel-user d-none d-md-inline-flex"><span class="panel-avatar">{{ request.user.email|slice:":2"|upper }}</span> {{ request.user.email }}</span>
-                {% include "includes/language_switcher.html" with btn_class="btn-outline-secondary" %}
                 <button id="themeToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-label="{% trans 'Switch between light and dark mode' %}" title="{% trans 'Light / dark mode' %}"><i class="bi bi-moon-stars-fill"></i></button>
                 <form method="post" action="{% url 'logout' %}" class="d-inline">
                     {% csrf_token %}

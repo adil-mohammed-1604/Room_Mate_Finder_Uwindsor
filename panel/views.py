@@ -17,13 +17,18 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from accounts.admin import _sync_verified
 from accounts.models import User, VerificationDocument
 from matches.models import ContactMessage, RoommateRequest, VisitLog
 from profiles.models import Profile
 
 from .forms import UserPanelForm, make_form_class
 from .registry import CONFIG, SECTIONS
+
+def _sync_verified(profile):
+    """Give the Verified badge only while the profile has an approved student ID."""
+    profile.is_verified = profile.verification_documents.filter(status="approved").exists()
+    profile.save(update_fields=["is_verified"])
+
 
 PAGE_SIZE = 15
 CHART_DAYS = 14
@@ -48,14 +53,14 @@ BULK_ACTIONS = {
 # ---------------------------------------------------------------- helpers
 
 def panel_required(view):
-    """Staff members and superusers only; everyone else is sent to log in or refused."""
+    """Superusers only; guests are sent to log in, everyone else is refused."""
 
     @wraps(view)
     def wrapper(request, *args, **kwargs):
         user = request.user
         if not user.is_authenticated:
             return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
-        if not (user.is_staff or user.is_superuser):
+        if not user.is_superuser:
             raise PermissionDenied
         return view(request, *args, **kwargs)
 
@@ -146,12 +151,6 @@ def row_actions(slug, obj):
         return [{"label": _("Resolve"), "icon": "bi-check-lg", "style": "success",
                  "post": reverse("panel:action", args=[slug, obj.pk, "resolve"])}]
     return []
-
-
-def check_user_target(request, slug, obj):
-    """Staff may not touch superusers."""
-    if slug == "users" and obj.is_superuser and not request.user.is_superuser:
-        raise PermissionDenied
 
 
 def line_chart(values, width=600, height=150, pad=10):
@@ -424,7 +423,6 @@ def model_edit(request, slug, pk):
     if not config["can_edit"]:
         raise Http404
     obj = get_object_or_404(config["model"], pk=pk)
-    check_user_target(request, slug, obj)
     form_class = form_class_for(slug, config)
     form = form_class(request.POST or None, request.FILES or None, instance=obj, acting_user=request.user)
     if request.method == "POST" and form.is_valid():
@@ -452,7 +450,6 @@ def model_edit(request, slug, pk):
 def model_delete(request, slug, pk):
     config = get_config(slug)
     obj = get_object_or_404(config["model"], pk=pk)
-    check_user_target(request, slug, obj)
     if slug == "users" and obj.pk == request.user.pk:
         messages.error(request, _("You cannot delete your own account from the panel."))
         return redirect("panel:list", slug=slug)
@@ -511,8 +508,7 @@ def bulk_action(request, slug):
     items = list(model.objects.filter(pk__in=ids))
     skipped = 0
     if action == "delete" and slug == "users":
-        allowed = [u for u in items if u.pk != request.user.pk
-                   and (request.user.is_superuser or not u.is_superuser)]
+        allowed = [u for u in items if u.pk != request.user.pk]
         skipped = len(items) - len(allowed)
         items = allowed
 

@@ -234,34 +234,38 @@ class AdminUserTests(TestCase):
         self.boss = User.objects.create_superuser("boss@example.com", PASSWORD)
         self.client.login(username="boss@example.com", password=PASSWORD)
 
-    def test_admin_login_uses_email(self):
+    def test_admin_login_uses_email_on_the_site_login_page(self):
         self.client.logout()
         response = self.client.post(
-            "/admin/login/", {"username": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
+            reverse("login"), {"username": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
         )
         self.assertRedirects(response, "/admin/", fetch_redirect_response=False)
 
     def test_students_cannot_use_the_admin(self):
         make_user("nazim", with_profile=False)
         self.client.logout()
-        response = self.client.post(
-            "/admin/login/", {"username": "nazim@example.com", "password": PASSWORD, "next": "/admin/"}
-        )
-        self.assertEqual(response.status_code, 200)
+        self.client.login(username="nazim@example.com", password=PASSWORD)
+        self.assertEqual(self.client.get("/admin/").status_code, 403)
 
-    def test_user_list_search_and_change_pages_load(self):
+    def test_guests_are_sent_to_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_user_list_search_and_edit_pages_load(self):
         make_user("nazim", with_profile=False)
-        self.assertContains(self.client.get("/admin/accounts/user/?q=nazim"), "nazim@example.com")
-        change = f"/admin/accounts/user/{self.boss.pk}/change/"
-        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertContains(self.client.get("/admin/users/?q=nazim"), "nazim@example.com")
+        self.assertEqual(self.client.get(f"/admin/users/{self.boss.pk}/edit/").status_code, 200)
 
     def test_admin_can_add_a_user_with_email_and_password(self):
         response = self.client.post(
-            "/admin/accounts/user/add/",
-            {"email": "added@example.com", "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"},
+            "/admin/users/add/",
+            {"email": "added@example.com", "is_active": "on",
+             "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"},
         )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(User.objects.get(email="added@example.com").check_password("Sup3r-secret-pw"))
+        added = User.objects.get(email="added@example.com")
+        self.assertTrue(added.check_password("Sup3r-secret-pw"))
+        self.assertNotEqual(added.password, "Sup3r-secret-pw")  # stored hashed
 
 
 @FAST
@@ -422,7 +426,7 @@ class VerificationTests(TempFilesMixin, TestCase):
         doc = VerificationDocument.objects.get()
         self.assertEqual(self.client.get("/media/" + doc.student_id.name).status_code, 404)
 
-    def test_only_staff_can_open_student_id(self):
+    def test_only_superusers_can_open_student_id(self):
         self.upload(make_png("id.png"))
         doc = VerificationDocument.objects.get()
         url = reverse("private_document", args=[doc.pk])
@@ -438,14 +442,15 @@ class VerificationTests(TempFilesMixin, TestCase):
         doc = VerificationDocument.objects.get()
         User.objects.create_superuser("boss@example.com", PASSWORD)
         self.client.login(username="boss@example.com", password=PASSWORD)
-        url = reverse("admin:accounts_verificationdocument_changelist")
-        self.client.post(url, {"action": "approve_documents", "_selected_action": [doc.pk]})
+        approve = reverse("panel:action", args=["verifications", doc.pk, "approve"])
+        reject = reverse("panel:action", args=["verifications", doc.pk, "reject"])
+        self.client.post(approve)
         self.profile.refresh_from_db()
         doc.refresh_from_db()
         self.assertTrue(self.profile.is_verified)
         self.assertEqual(doc.status, "approved")
         self.assertIsNotNone(doc.reviewed_at)
-        self.client.post(url, {"action": "reject_documents", "_selected_action": [doc.pk]})
+        self.client.post(reject)
         self.profile.refresh_from_db()
         self.assertFalse(self.profile.is_verified)
 
@@ -480,3 +485,121 @@ class PasswordResetTests(TestCase):
         self.client.post(form_url, {"new_password1": "Brand-new-pass-77", "new_password2": "Brand-new-pass-77"})
         self.assertTrue(self.client.login(username="nazim@example.com", password="Brand-new-pass-77"))
         self.assertContains(self.client.get(path, follow=True), "Link no longer valid")
+
+
+@FAST
+class AuthApiTests(TestCase):
+    def test_signup_login_logout_me_flow(self):
+        r = self.client.post(reverse("api_signup"), {"email": "New@Example.com", "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["user"]["email"], "new@example.com")
+        self.assertTrue(self.client.get(reverse("api_me")).json()["authenticated"])
+        self.assertTrue(self.client.post(reverse("api_logout")).json()["ok"])
+        self.assertFalse(self.client.get(reverse("api_me")).json()["authenticated"])
+        r = self.client.post(reverse("api_login"), {"username": "new@example.com", "password": "Sup3r-secret-pw"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["redirect"], reverse("home"))
+
+    def test_bad_login_and_bad_signup_return_json_errors(self):
+        r = self.client.post(reverse("api_login"), {"username": "x@example.com", "password": "nope"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("__all__", r.json()["errors"])
+        r = self.client.post(reverse("api_signup"), {"email": "bad", "password1": "a", "password2": "b"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("email", r.json()["errors"])
+
+    def test_login_ignores_outside_redirect(self):
+        make_user("nazim", with_profile=False)
+        r = self.client.post(reverse("api_login"), {"username": "nazim@example.com", "password": PASSWORD, "next": "https://evil.example/"})
+        self.assertEqual(r.json()["redirect"], reverse("home"))
+
+    def test_password_reset_api_sends_email_only_for_real_accounts(self):
+        from django.core import mail
+        make_user("nazim", with_profile=False)
+        self.assertTrue(self.client.post(reverse("api_password_reset"), {"email": "nazim@example.com"}).json()["ok"])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(self.client.post(reverse("api_password_reset"), {"email": "ghost@example.com"}).json()["ok"])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_api_needs_post_and_csrf(self):
+        self.assertEqual(self.client.get(reverse("api_login")).status_code, 405)
+        from django.test import Client
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(reverse("api_login"), {"username": "a", "password": "b"}).status_code, 403)
+
+    def test_forms_point_at_the_api(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("api_login"))
+        self.assertContains(self.client.get(reverse("signup")), reverse("api_signup"))
+        self.assertContains(self.client.get(reverse("password_reset")), reverse("api_password_reset"))
+
+
+@FAST
+class GuestLoginTests(TestCase):
+    def guest(self):
+        r = self.client.post(reverse("api_guest"))
+        self.assertEqual(r.status_code, 201)
+        return r.json()
+
+    def test_guest_api_creates_a_browse_only_account(self):
+        data = self.guest()
+        self.assertTrue(data["user"]["is_guest"])
+        user = User.objects.get(email=data["user"]["email"])
+        self.assertTrue(user.is_guest)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.is_staff or user.is_superuser)
+        self.assertTrue(self.client.get(reverse("api_me")).json()["user"]["is_guest"])
+
+    def test_guest_form_post_works_without_javascript(self):
+        response = self.client.post(reverse("guest_login"))
+        self.assertRedirects(response, reverse("home"))
+        self.assertTrue(User.objects.get().is_guest)
+
+    def test_guest_can_browse_and_open_profiles(self):
+        make_user("nazim")
+        self.guest()
+        self.assertEqual(self.client.get(reverse("home")).status_code, 200)
+        profile = User.objects.get(email="nazim@example.com").profile
+        page = self.client.get(reverse("profile_detail", args=[profile.pk]))
+        self.assertContains(page, "Guests can browse only")
+        self.assertNotContains(page, reverse("send_request", args=[profile.pk]))
+        self.assertEqual(self.client.get(reverse("history")).status_code, 200)
+
+    def test_guest_is_blocked_from_member_features(self):
+        make_user("nazim")
+        self.guest()
+        profile = User.objects.get(email="nazim@example.com").profile
+        for url in (reverse("profile_create"), reverse("verify_upload"), reverse("request_inbox"),
+                    reverse("saved_list"), reverse("compare_profiles"), reverse("send_request", args=[profile.pk])):
+            response = self.client.get(url)
+            self.assertRedirects(response, reverse("signup"), fetch_redirect_response=False, msg_prefix=url)
+        self.assertEqual(self.client.post(reverse("save_profile", args=[profile.pk])).status_code, 302)
+        from profiles.models import SavedProfile
+        self.assertEqual(SavedProfile.objects.count(), 0)
+
+    def test_guest_cannot_open_admin_or_student_ids(self):
+        self.guest()
+        self.assertEqual(self.client.get("/admin/").status_code, 403)
+
+    def test_guest_can_still_log_in_or_sign_up(self):
+        make_user("nazim", with_profile=False)
+        self.guest()
+        self.assertEqual(self.client.get(reverse("login")).status_code, 200)  # signed out of guest mode, no redirect
+        r = self.client.post(reverse("api_login"), {"username": "nazim@example.com", "password": PASSWORD})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(self.client.get(reverse("api_me")).json()["user"]["is_guest"])
+        self.client.post(reverse("api_logout"))
+        self.guest()
+        self.assertEqual(self.client.get(reverse("signup")).status_code, 200)
+
+    def test_old_guest_accounts_are_cleaned_up(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        old = User.objects.create(email="guest-old@guest.invalid", is_guest=True)
+        User.objects.filter(pk=old.pk).update(date_joined=timezone.now() - timedelta(days=2))
+        self.guest()
+        self.assertFalse(User.objects.filter(pk=old.pk).exists())
+
+    def test_login_page_has_guest_button_and_nav_badge(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("api_guest"))
+        self.guest()
+        self.assertContains(self.client.get(reverse("home")), "badge text-bg-warning")

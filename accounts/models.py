@@ -49,6 +49,7 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField("email address", unique=True)
+    is_guest = models.BooleanField(default=False, help_text="Browse-only guest account (deleted after a day).")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

@@ -1,11 +1,13 @@
 # Owner: Nazim Ali Firdous
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import user_passes_test
+
+from .guest import create_guest_user, member_required
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView
 
 from .forms import LifestyleForm, ProfileForm, SignUpForm, VerificationUploadForm
@@ -16,6 +18,8 @@ class SignUpView(CreateView):
     template_name = "registration/signup.html"
 
     def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_guest:
+            logout(request)  # a guest who wants an account is signed out first
         if request.user.is_authenticated:
             return redirect("home")
         return super().dispatch(request, *args, **kwargs)
@@ -27,7 +31,16 @@ class SignUpView(CreateView):
         return redirect("profile_create")
 
 
-@login_required
+@require_POST
+def guest_login(request):
+    """"Continue as guest": browse-only access without an account."""
+    if not request.user.is_authenticated:
+        login(request, create_guest_user(), backend="django.contrib.auth.backends.ModelBackend")
+        messages.info(request, _("You are browsing as a guest. Create a free account to unlock everything."))
+    return redirect("home")
+
+
+@member_required
 def profile_create(request):
     if hasattr(request.user, "profile"):
         return redirect("profile_edit")
@@ -55,7 +68,7 @@ def profile_create(request):
     )
 
 
-@login_required
+@member_required
 def profile_edit(request):
     if not hasattr(request.user, "profile"):
         return redirect("profile_create")
@@ -83,7 +96,7 @@ def profile_edit(request):
     )
 
 
-@login_required
+@member_required
 def profile_delete(request):
     if not hasattr(request.user, "profile"):
         return redirect("home")
@@ -93,7 +106,7 @@ def profile_delete(request):
         return redirect("home")
     return render(request, "accounts/profile_confirm_delete.html")
 
-@login_required
+@member_required
 def verify_upload(request):
     if not hasattr(request.user, "profile"):
         messages.info(request, _("Create your profile first."))
@@ -122,8 +135,8 @@ def verify_upload(request):
     )
 
 
-@staff_member_required
+@user_passes_test(lambda u: u.is_superuser)
 def private_document(request, pk):
-    # Only staff can open a student ID
+    # Only superusers (the admin panel) can open a student ID
     doc = get_object_or_404(VerificationDocument, pk=pk)
     return FileResponse(doc.student_id.open("rb"))

@@ -164,7 +164,7 @@ class VisitTrackingTests(TestCase):
         self.client.get(reverse("home"))
         log = VisitLog.objects.get()
         self.assertIsNone(log.user)
-        self.assertEqual(log.path, "/")
+        self.assertEqual(log.path, reverse("home"))
         self.assertTrue(log.session_key)
 
     def test_page_views_are_logged_for_users(self):
@@ -173,7 +173,7 @@ class VisitTrackingTests(TestCase):
         self.assertEqual(VisitLog.objects.filter(user=self.user).count(), 1)
 
     def test_admin_static_post_and_errors_are_not_logged(self):
-        self.client.get("/admin/login/")
+        self.client.get("/admin/")
         self.client.get("/static/css/style.css")
         self.client.post(reverse("contact"), {})
         self.client.get("/profile/9999/")

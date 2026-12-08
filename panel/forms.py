@@ -22,7 +22,7 @@ class PanelFormMixin:
                 css = "form-control"
             widget.attrs["class"] = f"{widget.attrs.get('class', '')} {css}".strip()
             if isinstance(field.label, str):
-                field.label = _(field.label)  # field names like "Full name" come from our French catalog
+                field.label = _(field.label)
 
 
 class PanelModelForm(PanelFormMixin, forms.ModelForm):
@@ -39,18 +39,30 @@ class UserPanelForm(PanelFormMixin, forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "is_active", "is_staff", "is_superuser"]
+        fields = ["email", "first_name", "last_name", "is_active", "is_superuser"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.creating = self.instance.pk is None
-        if not (self.acting_user and self.acting_user.is_superuser):
-            # Only superusers can hand out superuser rights.
-            del self.fields["is_superuser"]
         if not self.creating:
             self.fields["password1"].label = _("New password (leave empty to keep the current one)")
+            self.fields["password1"].help_text = self._hash_summary()
         else:
             self.fields["is_active"].initial = True
+
+    def _hash_summary(self):
+        """Shows how the current password is stored (never the password itself)."""
+        from django.contrib.auth.hashers import identify_hasher
+        try:
+            algorithm = identify_hasher(self.instance.password).algorithm
+        except ValueError:
+            return _("Warning: this password is not stored as a hash. Set a new one.")
+        parts = self.instance.password.split("$")
+        return _("Stored as a secure hash (%(algorithm)s, %(iterations)s iterations): %(preview)s... The real password cannot be viewed.") % {
+            "algorithm": algorithm,
+            "iterations": parts[1] if len(parts) > 3 else "-",
+            "preview": parts[-1][:12],
+        }
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
