@@ -10,22 +10,54 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+def _load_env_file():
+    """Reads KEY=value lines from the git-ignored .env file into os.environ (see .env.example)."""
+    env_path = BASE_DIR / ".env"
+    if env_path.exists():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file()
+
+
+def _env_list(name):
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+# Development by default. On the server, .env sets DJANGO_DEBUG=False and the values below
+# (see DEPLOY.md). https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-s#5692yrcf)u9k0yw6s6u44!(%hqcw%a+4x(y1$z%s-)cth(bv"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in .env when DJANGO_DEBUG=False.")
+    SECRET_KEY = "django-insecure-s#5692yrcf)u9k0yw6s6u44!(%hqcw%a+4x(y1$z%s-)cth(bv"  # local development only
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Server addresses the site answers on, e.g. DJANGO_ALLOWED_HOSTS=3.98.12.34,roommatefinder.ca
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS")
+# Full addresses forms are posted from, e.g. DJANGO_CSRF_TRUSTED_ORIGINS=http://3.98.12.34
+CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
-ALLOWED_HOSTS = []
+# Only once the site has HTTPS (Certbot, see DEPLOY.md): DJANGO_HTTPS=True
+if os.environ.get("DJANGO_HTTPS", "False").lower() in ("1", "true", "yes"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -135,6 +167,8 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# "python manage.py collectstatic" copies every static file here; Nginx serves it in production
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Uploaded files (profile photos, student IDs)
 MEDIA_URL = "media/"
@@ -158,22 +192,8 @@ LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
 # Email (password reset, request notices).
-# Secrets live in a git-ignored .env file in the project root (see .env.example).
+# Secrets live in the git-ignored .env file in the project root (see .env.example).
 # With no EMAIL_HOST_USER set, emails are printed in the terminal instead of being sent.
-def _load_env_file():
-    import os
-    env_path = BASE_DIR / ".env"
-    if env_path.exists():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-
-
-_load_env_file()
-import os  # noqa: E402
-
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").replace(" ", "")
 if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:

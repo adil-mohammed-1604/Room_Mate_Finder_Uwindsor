@@ -28,3 +28,6 @@ Thumbs.db
 
 # Private student ID documents (never commit)
 private_media/
+
+# collectstatic output (built on the server)
+staticfiles/
