@@ -5,7 +5,7 @@
 {% block auth_intro %}<p class="text-muted">{% blocktrans trimmed with site=SITE_NAME %}Join {{ site }} to find a roommate you'll get along with.{% endblocktrans %}</p>{% endblock %}
 {% block auth_body %}
 {# Sign-up form: edit the fields, icons and text below #}
-<form method="post" novalidate>
+<form method="post" novalidate data-api-url="{% url 'api_signup' %}">
     {% csrf_token %}
 
     {% if form.non_field_errors %}

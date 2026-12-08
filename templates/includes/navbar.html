@@ -28,7 +28,7 @@
                     <li class="nav-item"><a class="nav-link" href="{% url 'saved_list' %}">{% trans "Shortlist" %}</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'history' %}">{% trans "History" %}</a></li>
                     <li class="nav-item">
-                        <form method="post" action="{% url 'logout' %}" class="d-inline">
+                        <form method="post" action="{% url 'logout' %}" class="d-inline" data-api-url="{% url 'api_logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-outline-light btn-sm ms-lg-2">{% trans "Logout" %}</button>
                         </form>

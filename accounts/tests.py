@@ -489,13 +489,13 @@ class PasswordResetTests(TestCase):
 
 @FAST
 class AuthFormTests(TestCase):
-    """The login, sign-up and reset forms post to normal pages (no JSON API)."""
+    """The login, sign-up and reset forms still post to normal pages when JavaScript is off."""
 
-    def test_no_json_api_left(self):
-        for path in ("/accounts/api/login/", "/accounts/api/signup/", "/accounts/api/me/"):
-            self.assertEqual(self.client.get(path).status_code, 404, path)
-        for name in ("login", "signup", "password_reset"):
-            self.assertNotContains(self.client.get(reverse(name)), "data-api-url")
+    def test_forms_point_at_the_json_api(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("api_login"))
+        self.assertContains(self.client.get(reverse("login")), reverse("api_guest"))
+        self.assertContains(self.client.get(reverse("signup")), reverse("api_signup"))
+        self.assertContains(self.client.get(reverse("password_reset")), reverse("api_password_reset"))
 
     def test_login_ignores_outside_redirect(self):
         make_user("nazim", with_profile=False)
@@ -657,3 +657,61 @@ class ClassBasedViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("lform", response.context)
         self.assertContains(response, "Budget must be greater than 0.")
+
+
+@FAST
+class AuthApiTests(TestCase):
+    """accounts/api.py: the JSON API used by static/js/auth-api.js."""
+
+    def test_signup_me_logout_login_flow(self):
+        r = self.client.post(reverse("api_signup"), {"email": "New@Example.com", "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["user"]["email"], "new@example.com")
+        self.assertEqual(r.json()["redirect"], reverse("profile_create"))
+        self.assertTrue(self.client.get(reverse("api_me")).json()["authenticated"])
+        self.assertEqual(self.client.post(reverse("api_logout")).json(), {"ok": True, "redirect": reverse("home")})
+        self.assertFalse(self.client.get(reverse("api_me")).json()["authenticated"])
+        r = self.client.post(reverse("api_login"), {"email": "new@example.com", "password": "Sup3r-secret-pw", "next": "/matches/requests/"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["redirect"], "/matches/requests/")
+
+    def test_bad_login_and_bad_signup_return_json_errors(self):
+        r = self.client.post(reverse("api_login"), {"email": "x@example.com", "password": "nope"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("correct email and password", r.json()["errors"]["__all__"][0])
+        r = self.client.post(reverse("api_signup"), {"email": "bad", "password1": "a", "password2": "b"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("email", r.json()["errors"])
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_login_ignores_outside_redirect(self):
+        make_user("nazim", with_profile=False)
+        r = self.client.post(reverse("api_login"), {"email": "nazim@example.com", "password": PASSWORD, "next": "https://evil.example/"})
+        self.assertEqual(r.json()["redirect"], reverse("home"))
+
+    def test_password_reset_sends_email_only_for_real_accounts(self):
+        make_user("nazim", with_profile=False)
+        r = self.client.post(reverse("api_password_reset"), {"email": "nazim@example.com"})
+        self.assertEqual(r.json(), {"ok": True, "redirect": reverse("password_reset_done")})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(self.client.post(reverse("api_password_reset"), {"email": "ghost@example.com"}).json()["ok"])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_guest_api_creates_browse_only_account(self):
+        r = self.client.post(reverse("api_guest"))
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(r.json()["user"]["is_guest"])
+        self.assertTrue(self.client.get(reverse("api_me")).json()["user"]["is_guest"])
+
+    def test_api_needs_post_and_csrf(self):
+        for name in ("api_login", "api_signup", "api_logout", "api_password_reset", "api_guest"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 405, name)
+        self.assertEqual(self.client.post(reverse("api_me")).status_code, 405)
+        from django.test import Client
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(reverse("api_login"), {"email": "a@b.com", "password": "b"}).status_code, 403)
+
+    def test_api_never_leaks_password_data(self):
+        make_user("nazim", with_profile=False)
+        r = self.client.post(reverse("api_login"), {"email": "nazim@example.com", "password": PASSWORD})
+        self.assertNotIn("password", r.content.decode().lower())
