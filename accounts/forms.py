@@ -4,17 +4,12 @@ from django import forms
 # Owner: Nazim Ali Firdous
 import os
 from django import forms
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model, password_validation
 from django.utils.translation import gettext_lazy as _
-from django.contrib.auth.forms import (
-    AuthenticationForm,
-    PasswordResetForm,
-    SetPasswordForm,
-    UserCreationForm,
-)
 
 from profiles.models import Profile
 
+from .auth import normalize_email
 from .models import LifestylePreference, VerificationDocument
 
 User = get_user_model()
@@ -29,30 +24,57 @@ class BootstrapMixin:
             )
 
 
-class SignUpForm(BootstrapMixin, UserCreationForm):
+def password_field(label, autocomplete, help_text=None):
+    return forms.CharField(
+        label=label, strip=False, help_text=help_text,
+        widget=forms.PasswordInput(attrs={"autocomplete": autocomplete}),
+    )
+
+
+class NewPasswordMixin:
+    """Two password boxes that must match and pass the rules in AUTH_PASSWORD_VALIDATORS."""
+
+    password_names = ("password1", "password2")
+
+    def check_new_password(self, user):
+        first, second = self.password_names
+        p1, p2 = self.cleaned_data.get(first), self.cleaned_data.get(second)
+        if p1 and p2 and p1 != p2:
+            self.add_error(second, _("The two passwords don't match."))
+        elif p1:
+            try:
+                password_validation.validate_password(p1, user)
+            except forms.ValidationError as error:
+                self.add_error(first, error)
+
+
+class SignUpForm(BootstrapMixin, NewPasswordMixin, forms.Form):
     """Sign up with an email and a password."""
 
     email = forms.EmailField(
-        required=True, label=_("Email"),
+        label=_("Email"),
         widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
     )
-
-    class Meta(UserCreationForm.Meta):
-        model = User
-        fields = ("email",)
+    password1 = password_field(
+        _("Password"), "new-password", password_validation.password_validators_help_text_html()
+    )
+    password2 = password_field(
+        _("Confirm password"), "new-password", _("Enter the same password as before, for verification.")
+    )
 
     def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
+        email = normalize_email(self.cleaned_data["email"])
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(_("An account with this email already exists."))
         return email
 
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.email = self.cleaned_data["email"]
-        if commit:
-            user.save()
-        return user
+    def clean(self):
+        cleaned = super().clean()
+        self.check_new_password(User(email=cleaned.get("email", "")))
+        return cleaned
+
+    def save(self):
+        return User.objects.create_user(self.cleaned_data["email"], self.cleaned_data["password1"])
 
 
 class ProfileForm(BootstrapMixin, forms.ModelForm):
@@ -101,26 +123,60 @@ class VerificationUploadForm(forms.ModelForm):
         widgets = {"student_id": forms.ClearableFileInput(attrs={"class": "form-control"})}
 
 
-class StyledAuthenticationForm(BootstrapMixin, AuthenticationForm):
-    """Login form: students sign in with their email address."""
+class LoginForm(BootstrapMixin, forms.Form):
+    """Login form: students sign in with their email address and password."""
 
-    error_messages = {
-        **AuthenticationForm.error_messages,
-        "invalid_login": _("Please enter a correct email and password. Both fields may be case-sensitive."),
-    }
+    email = forms.EmailField(
+        label=_("Email"),
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+    )
+    password = password_field(_("Password"), "current-password")
 
-    def __init__(self, *args, **kwargs):
+    error_message = _("Please enter a correct email and password. Both fields may be case-sensitive.")
+
+    def __init__(self, request=None, *args, **kwargs):
+        self.request = request
+        self.user = None
         super().__init__(*args, **kwargs)
-        field = self.fields["username"]  # Django always calls this form field "username"; it holds the email
-        field.label = _("Email")
-        field.widget = forms.EmailInput(
-            attrs={"class": "form-control", "autocomplete": "email", "autofocus": True}
-        )
+
+    def clean(self):
+        cleaned = super().clean()
+        email, password = cleaned.get("email"), cleaned.get("password")
+        if email and password:
+            self.user = authenticate(self.request, email=email, password=password)
+            if self.user is None:
+                raise forms.ValidationError(self.error_message, code="invalid_login")
+        return cleaned
 
 
-class StyledPasswordResetForm(BootstrapMixin, PasswordResetForm):
+class PasswordResetRequestForm(BootstrapMixin, forms.Form):
     """Forgot-password form (asks for the email address)."""
 
+    email = forms.EmailField(
+        label=_("Email"), max_length=254,
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+    )
 
-class StyledSetPasswordForm(BootstrapMixin, SetPasswordForm):
+
+class SetNewPasswordForm(BootstrapMixin, NewPasswordMixin, forms.Form):
     """Choose-a-new-password form shown from the reset email link."""
+
+    password_names = ("new_password1", "new_password2")
+    new_password1 = password_field(
+        _("New password"), "new-password", password_validation.password_validators_help_text_html()
+    )
+    new_password2 = password_field(_("Confirm new password"), "new-password")
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        self.check_new_password(self.user)
+        return cleaned
+
+    def save(self):
+        self.user.set_password(self.cleaned_data["new_password1"])
+        self.user.save(update_fields=["password"])
+        return self.user

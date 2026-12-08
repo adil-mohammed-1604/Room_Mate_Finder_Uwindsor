@@ -2,7 +2,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from .models import ContactMessage, RoommateRequest
+from .models import ContactMessage, NewsletterSubscriber, RoommateRequest
 
 
 class RoommateRequestForm(forms.ModelForm):
@@ -33,3 +33,27 @@ class ContactForm(forms.ModelForm):
         if len(message) < 10:
             raise forms.ValidationError(_("Please write at least 10 characters."))
         return message
+
+
+class NewsletterForm(forms.ModelForm):
+    """The one-field newsletter sign-up in the footer."""
+
+    class Meta:
+        model = NewsletterSubscriber
+        fields = ["email"]
+        labels = {"email": _("Email address")}
+        widgets = {
+            "email": forms.EmailInput(attrs={
+                "class": "form-control form-control-sm", "placeholder": _("you@uwindsor.ca"), "autocomplete": "email",
+            })
+        }
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+    def validate_unique(self):
+        pass  # signing up twice is fine: the view just keeps the first sign-up
+
+    def save(self, commit=True):
+        subscriber, _created = NewsletterSubscriber.objects.get_or_create(email=self.cleaned_data["email"])
+        return subscriber

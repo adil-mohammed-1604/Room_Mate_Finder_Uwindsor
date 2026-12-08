@@ -10,7 +10,7 @@ tab_labels, bulk (extra bulk actions besides delete), avatar (show initials in t
 from django.utils.translation import gettext_lazy as _
 
 from accounts.models import LifestylePreference, User, VerificationDocument
-from matches.models import ContactMessage, RoommateRequest, VisitLog
+from matches.models import ContactMessage, NewsletterSubscriber, RoommateRequest, VisitLog
 from profiles.models import Area, Profile, SavedProfile
 
 # Sidebar groups: (heading, [slugs])
@@ -75,6 +75,16 @@ CONFIG = {
         "readonly": ["name", "email", "subject", "message", "created_at"],
         "bulk": ["resolve", "reopen"],
         "order": "-created_at", "can_create": False, "can_edit": True, "avatar": True,
+    },
+    "newsletter": {
+        "model": NewsletterSubscriber, "title": _("Newsletter"), "icon": "bi-newspaper",
+        "add": _("Add subscriber"), "edit": _("Edit subscriber"), "delete": _("Delete subscriber"),
+        "columns": ["email", "subscribed_at"],
+        "search": ["email"],
+        "filters": [],
+        "fields": ["email"],
+        "readonly": ["subscribed_at"],
+        "order": "-subscribed_at", "can_create": True, "can_edit": True,
     },
     "requests": {
         "model": RoommateRequest, "title": _("Roommate requests"), "icon": "bi-people",

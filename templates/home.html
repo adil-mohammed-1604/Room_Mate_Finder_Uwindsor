@@ -6,40 +6,12 @@
     <div class="container text-center">
         <h1 class="display-5 fw-bold">{% trans "Find a roommate you'll actually get along with" %}</h1>
         <form method="get" class="rf-search row g-2 justify-content-center mt-4 mx-auto">
-            <div class="col-12 col-md-3">
-                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="{% trans 'Search keywords...' %}">
-            </div>
-            <div class="col-6 col-md-2">
-                <select name="budget" class="form-select">
-                    <option value="">{% trans "Budget" %}</option>
-                    {% for value, label in budget_choices %}
-                        <option value="{{ value }}" {% if sel_budget == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <select name="lifestyle" class="form-select">
-                    <option value="">{% trans "Lifestyle" %}</option>
-                    {% for value, label in lifestyle_choices %}
-                        <option value="{{ value }}" {% if sel_lifestyle == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <select name="area" class="form-select">
-                    <option value="">{% trans "Area" %}</option>
-                    {% for a in areas %}
-                        <option value="{{ a.pk }}" {% if sel_area == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-6 col-md-2">
-                <select name="sort" class="form-select" aria-label="{% trans 'Sort by' %}">
-                    {% for value, label in sort_choices %}
-                        <option value="{{ value }}" {% if sel_sort == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+            {# The search bar is a Django form: profiles/forms.py SearchForm #}
+            <div class="col-12 col-md-3">{{ search_form.q }}</div>
+            <div class="col-6 col-md-2">{{ search_form.budget }}</div>
+            <div class="col-6 col-md-2">{{ search_form.lifestyle }}</div>
+            <div class="col-6 col-md-2">{{ search_form.area }}</div>
+            <div class="col-6 col-md-2">{{ search_form.sort }}</div>
             <div class="col-6 col-md-1 d-grid">
                 <button class="btn btn-coral" type="submit">{% trans "Go" %}</button>
             </div>

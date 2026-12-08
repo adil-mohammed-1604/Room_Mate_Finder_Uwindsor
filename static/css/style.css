@@ -123,6 +123,8 @@ i.rf-profile-avatar { display: inline-block; line-height: 1; font-size: 6rem; co
 .rf-footer h6 { text-transform: uppercase; letter-spacing: .06em; font-size: .8rem; color: var(--rf-gold); }
 .rf-footer a { color: #E6EEF8; text-decoration: none; }
 .rf-footer a:hover { color: var(--rf-gold); }
+.rf-footer-count { font-size: .7rem; padding: 0 .4rem; border-radius: 99px; background: rgba(255, 255, 255, .12); }
+.rf-footer .form-control { min-width: 0; }
 .rf-footer hr { border-color: rgba(255, 255, 255, .18); }
 .rf-footer .rf-social a { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 4px; background: rgba(255, 255, 255, .1); margin-right: .35rem; }
 .rf-footer .rf-social a:hover { background: var(--rf-gold); color: var(--rf-blue-dark); }

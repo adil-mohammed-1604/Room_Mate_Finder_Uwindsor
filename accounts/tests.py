@@ -132,7 +132,7 @@ class LoginTests(TestCase):
         make_user("nazim")  # email: nazim@example.com
 
     def login(self, email, password=PASSWORD, **extra):
-        return self.client.post(reverse("login"), {"username": email, "password": password, **extra})
+        return self.client.post(reverse("login"), {"email": email, "password": password, **extra})
 
     def test_login_page_asks_for_email(self):
         response = self.client.get(reverse("login"))
@@ -237,7 +237,7 @@ class AdminUserTests(TestCase):
     def test_admin_login_uses_email_on_the_site_login_page(self):
         self.client.logout()
         response = self.client.post(
-            reverse("login"), {"username": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
+            reverse("login"), {"email": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
         )
         self.assertRedirects(response, "/admin/", fetch_redirect_response=False)
 
@@ -488,66 +488,39 @@ class PasswordResetTests(TestCase):
 
 
 @FAST
-class AuthApiTests(TestCase):
-    def test_signup_login_logout_me_flow(self):
-        r = self.client.post(reverse("api_signup"), {"email": "New@Example.com", "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"})
-        self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.json()["user"]["email"], "new@example.com")
-        self.assertTrue(self.client.get(reverse("api_me")).json()["authenticated"])
-        self.assertTrue(self.client.post(reverse("api_logout")).json()["ok"])
-        self.assertFalse(self.client.get(reverse("api_me")).json()["authenticated"])
-        r = self.client.post(reverse("api_login"), {"username": "new@example.com", "password": "Sup3r-secret-pw"})
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["redirect"], reverse("home"))
+class AuthFormTests(TestCase):
+    """The login, sign-up and reset forms post to normal pages (no JSON API)."""
 
-    def test_bad_login_and_bad_signup_return_json_errors(self):
-        r = self.client.post(reverse("api_login"), {"username": "x@example.com", "password": "nope"})
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("__all__", r.json()["errors"])
-        r = self.client.post(reverse("api_signup"), {"email": "bad", "password1": "a", "password2": "b"})
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("email", r.json()["errors"])
+    def test_no_json_api_left(self):
+        for path in ("/accounts/api/login/", "/accounts/api/signup/", "/accounts/api/me/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        for name in ("login", "signup", "password_reset"):
+            self.assertNotContains(self.client.get(reverse(name)), "data-api-url")
 
     def test_login_ignores_outside_redirect(self):
         make_user("nazim", with_profile=False)
-        r = self.client.post(reverse("api_login"), {"username": "nazim@example.com", "password": PASSWORD, "next": "https://evil.example/"})
-        self.assertEqual(r.json()["redirect"], reverse("home"))
+        r = self.client.post(reverse("login"), {"email": "nazim@example.com", "password": PASSWORD, "next": "https://evil.example/"})
+        self.assertRedirects(r, reverse("home"))
 
-    def test_password_reset_api_sends_email_only_for_real_accounts(self):
-        from django.core import mail
-        make_user("nazim", with_profile=False)
-        self.assertTrue(self.client.post(reverse("api_password_reset"), {"email": "nazim@example.com"}).json()["ok"])
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertTrue(self.client.post(reverse("api_password_reset"), {"email": "ghost@example.com"}).json()["ok"])
-        self.assertEqual(len(mail.outbox), 1)
-
-    def test_api_needs_post_and_csrf(self):
-        self.assertEqual(self.client.get(reverse("api_login")).status_code, 405)
+    def test_forms_need_csrf(self):
         from django.test import Client
         strict = Client(enforce_csrf_checks=True)
-        self.assertEqual(strict.post(reverse("api_login"), {"username": "a", "password": "b"}).status_code, 403)
-
-    def test_forms_point_at_the_api(self):
-        self.assertContains(self.client.get(reverse("login")), reverse("api_login"))
-        self.assertContains(self.client.get(reverse("signup")), reverse("api_signup"))
-        self.assertContains(self.client.get(reverse("password_reset")), reverse("api_password_reset"))
+        self.assertEqual(strict.post(reverse("login"), {"email": "a@b.com", "password": "b"}).status_code, 403)
+        self.assertEqual(strict.post(reverse("signup"), {"email": "a@b.com"}).status_code, 403)
 
 
 @FAST
 class GuestLoginTests(TestCase):
     def guest(self):
-        r = self.client.post(reverse("api_guest"))
-        self.assertEqual(r.status_code, 201)
-        return r.json()
+        self.assertRedirects(self.client.post(reverse("guest_login")), reverse("home"))
+        return User.objects.filter(is_guest=True).latest("date_joined")
 
-    def test_guest_api_creates_a_browse_only_account(self):
-        data = self.guest()
-        self.assertTrue(data["user"]["is_guest"])
-        user = User.objects.get(email=data["user"]["email"])
+    def test_guest_button_creates_a_browse_only_account(self):
+        user = self.guest()
         self.assertTrue(user.is_guest)
         self.assertFalse(user.has_usable_password())
         self.assertFalse(user.is_staff or user.is_superuser)
-        self.assertTrue(self.client.get(reverse("api_me")).json()["user"]["is_guest"])
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
 
     def test_guest_form_post_works_without_javascript(self):
         response = self.client.post(reverse("guest_login"))
@@ -584,10 +557,10 @@ class GuestLoginTests(TestCase):
         make_user("nazim", with_profile=False)
         self.guest()
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)  # signed out of guest mode, no redirect
-        r = self.client.post(reverse("api_login"), {"username": "nazim@example.com", "password": PASSWORD})
-        self.assertEqual(r.status_code, 200)
-        self.assertFalse(self.client.get(reverse("api_me")).json()["user"]["is_guest"])
-        self.client.post(reverse("api_logout"))
+        r = self.client.post(reverse("login"), {"email": "nazim@example.com", "password": PASSWORD})
+        self.assertRedirects(r, reverse("home"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(email="nazim@example.com").pk)
+        self.client.post(reverse("logout"))
         self.guest()
         self.assertEqual(self.client.get(reverse("signup")).status_code, 200)
 
@@ -600,6 +573,87 @@ class GuestLoginTests(TestCase):
         self.assertFalse(User.objects.filter(pk=old.pk).exists())
 
     def test_login_page_has_guest_button_and_nav_badge(self):
-        self.assertContains(self.client.get(reverse("login")), reverse("api_guest"))
+        self.assertContains(self.client.get(reverse("login")), reverse("guest_login"))
         self.guest()
         self.assertContains(self.client.get(reverse("home")), "badge text-bg-warning")
+
+
+@FAST
+class CustomAuthTests(TestCase):
+    """Our own login check, reset token and pages (accounts/auth.py)."""
+
+    def setUp(self):
+        self.user, _ = make_user("nazim", with_profile=False)
+
+    def test_backend_checks_email_and_password(self):
+        from django.contrib.auth import authenticate
+        self.assertEqual(authenticate(None, email=" NAZIM@example.com ", password=PASSWORD), self.user)
+        self.assertIsNone(authenticate(None, email="nazim@example.com", password="wrong"))
+        self.assertIsNone(authenticate(None, email="ghost@example.com", password=PASSWORD))
+        self.assertIsNone(authenticate(None, email="", password=PASSWORD))
+
+    def test_guest_cannot_log_in_with_a_password(self):
+        from django.contrib.auth import authenticate
+        from .guest import create_guest_user
+        guest = create_guest_user()
+        self.assertIsNone(authenticate(None, email=guest.email, password=""))
+
+    def test_reset_token_works_once_and_expires(self):
+        from .auth import check_reset_token, make_reset_token
+        token = make_reset_token(self.user)
+        self.assertTrue(check_reset_token(self.user, token))
+        self.assertFalse(check_reset_token(self.user, token + "x"))
+        self.assertFalse(check_reset_token(self.user, "garbage"))
+        self.assertFalse(check_reset_token(self.user, None))
+        with self.settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertFalse(check_reset_token(self.user, token))
+        self.user.set_password("Brand-new-pass-77")
+        self.user.save()
+        self.assertFalse(check_reset_token(self.user, token))
+
+    def test_reset_link_with_bad_token_is_refused(self):
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        for token in ("1-abc", "set-password"):
+            page = self.client.get(reverse("password_reset_confirm", args=[uid, token]))
+            self.assertContains(page, "Link no longer valid")
+        page = self.client.get(reverse("password_reset_confirm", args=["bad", "1-abc"]))
+        self.assertContains(page, "Link no longer valid")
+
+    def test_new_password_must_match_and_be_strong(self):
+        from .forms import SetNewPasswordForm
+        self.assertFalse(SetNewPasswordForm(self.user, {"new_password1": "Brand-new-pass-77", "new_password2": "other"}).is_valid())
+        self.assertFalse(SetNewPasswordForm(self.user, {"new_password1": "12345678", "new_password2": "12345678"}).is_valid())
+        self.assertTrue(SetNewPasswordForm(self.user, {"new_password1": "Brand-new-pass-77", "new_password2": "Brand-new-pass-77"}).is_valid())
+
+    def test_django_ready_made_auth_pages_are_not_used(self):
+        from django.urls import resolve
+        from . import views
+        self.assertIs(resolve(reverse("login")).func, views.login_view)
+        self.assertIs(resolve(reverse("password_reset")).func, views.password_reset_view)
+        self.assertEqual(self.client.get("/accounts/password_change/").status_code, 404)
+
+
+class ClassBasedViewTests(TestCase):
+    """Sign-up and profile create / edit / delete are Django class-based views."""
+
+    def test_views_are_class_based(self):
+        from django.urls import resolve
+        from django.views.generic import CreateView, DeleteView, FormView, UpdateView
+        from . import views
+        for name, cls, base in (("signup", views.SignUpView, FormView),
+                                ("profile_create", views.ProfileCreateView, CreateView),
+                                ("profile_edit", views.ProfileUpdateView, UpdateView),
+                                ("profile_delete", views.ProfileDeleteView, DeleteView)):
+            self.assertIs(resolve(reverse(name)).func.view_class, cls, name)
+            self.assertTrue(issubclass(cls, base), name)
+
+    @FAST
+    def test_profile_form_errors_keep_both_forms_on_the_page(self):
+        make_user("fresh", with_profile=False)
+        self.client.login(username="fresh@example.com", password=PASSWORD)
+        response = self.client.post(reverse("profile_create"), {**PROFILE_DATA, "budget": 0})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("lform", response.context)
+        self.assertContains(response, "Budget must be greater than 0.")

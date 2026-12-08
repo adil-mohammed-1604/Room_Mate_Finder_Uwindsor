@@ -13,13 +13,14 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from profiles.models import Profile
 from roommate_finder.csv_utils import safe_cell
 
-from .forms import ContactForm, RoommateRequestForm
+from .forms import ContactForm, NewsletterForm, RoommateRequestForm
 from .models import RoommateRequest, VisitLog
 from .notifications import notify_new_request, notify_response
 @member_required
@@ -92,6 +93,21 @@ def decline_request(request, pk):
 @require_POST
 def withdraw_request(request, pk):
     return _respond(request, pk, "withdrawn", sender=request.user)
+
+@require_POST
+def newsletter_subscribe(request):
+    """Footer newsletter box: saves the email, then goes back to the page the visitor was on."""
+    form = NewsletterForm(request.POST)
+    if form.is_valid():
+        form.save()
+        messages.success(request, _("Thanks! You're subscribed to the newsletter."))
+    else:
+        messages.error(request, _("Please enter a valid email address to subscribe."))
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, {request.get_host()}, request.is_secure()):
+        back = reverse("landing")
+    return redirect(back)
+
 
 def contact(request):
     if request.method == "POST":

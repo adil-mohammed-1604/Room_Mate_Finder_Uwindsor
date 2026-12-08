@@ -5,7 +5,7 @@
 {% block auth_intro %}<p class="text-muted">Log in to see your matches and requests.</p>{% endblock %}
 {% block auth_body %}
 {# Login form: edit the fields, icons and text below #}
-<form method="post" novalidate data-api-url="{% url 'api_login' %}">
+<form method="post" novalidate>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
 
@@ -13,14 +13,14 @@
         <div class="alert alert-danger py-2">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
     {% endif %}
 
-    {% include "includes/auth_field.html" with field=form.username icon="bi-envelope" %}
+    {% include "includes/auth_field.html" with field=form.email icon="bi-envelope" %}
     {% include "includes/auth_field.html" with field=form.password icon="bi-lock" toggle=True %}
 
     <button type="submit" class="btn btn-coral w-100">{% trans "Login" %}</button>
 </form>
 
 <div class="text-center text-muted small my-3">{% trans "or" %}</div>
-<form method="post" action="{% url 'guest_login' %}" data-api-url="{% url 'api_guest' %}">
+<form method="post" action="{% url 'guest_login' %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-person"></i> {% trans "Continue as guest" %}</button>
     <div class="form-text text-center">{% trans "Browse profiles with limited access. No account needed." %}</div>

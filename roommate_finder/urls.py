@@ -9,10 +9,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", include("panel.urls")),  # the one admin site, superusers only
-    # accounts.urls comes first so its styled login / password reset views
-    # win over Django's built-in ones (logout and the rest still come from Django).
-    path("accounts/", include("accounts.urls")),
-    path("accounts/", include("django.contrib.auth.urls")),
+    path("accounts/", include("accounts.urls")),  # our own login, sign-up and password reset
     path("matches/", include("matches.urls")),
     path("", include("profiles.urls")),
 ]

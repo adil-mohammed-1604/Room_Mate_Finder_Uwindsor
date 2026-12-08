@@ -69,6 +69,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "roommate_finder.context_processors.branding",
                 "roommate_finder.context_processors.site_extras",
+                "roommate_finder.context_processors.footer",
                 "panel.context_processors.panel_theme",
             ],
         },
@@ -147,6 +148,9 @@ FIXTURE_DIRS = [BASE_DIR / "fixtures"]
 
 # Custom user model: the email address is the login (there is no username)
 AUTH_USER_MODEL = "accounts.User"
+
+# Our own email + password login check (accounts/auth.py) instead of Django's default one
+AUTHENTICATION_BACKENDS = ["accounts.auth.EmailBackend"]
 
 # Authentication redirects
 LOGIN_URL = "login"

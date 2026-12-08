@@ -5,49 +5,23 @@ from django.conf import settings
 from django.contrib import messages
 from accounts.guest import member_required
 from django.db.models import Q
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
 
-from accounts.models import LifestylePreference
 from matches.models import RoommateRequest
 
 from roommate_finder.csv_utils import safe_cell
 
 from .completeness import profile_completeness
+from .forms import CompareForm, SearchForm
 from .matching import compatibility_score, score_breakdown
-from .models import Area, Profile, SavedProfile
+from .models import Profile, SavedProfile
 
-# Inclusive (min, max) monthly budget ranges
-BUDGET_RANGES = {
-    "under_600": (0, 599),
-    "600_900": (600, 900),
-    "900_1200": (901, 1200),
-    "over_1200": (1201, None),
-}
-BUDGET_CHOICES = [
-    ("under_600", gettext_lazy("Under $600")),
-    ("600_900", "$600 - $900"),
-    ("900_1200", "$900 - $1,200"),
-    ("over_1200", gettext_lazy("Over $1,200")),
-]
 GUEST_LIMIT = 6
-SORT_CHOICES = [
-    ("match", gettext_lazy("Best match")),
-    ("budget_low", gettext_lazy("Budget: low to high")),
-    ("budget_high", gettext_lazy("Budget: high to low")),
-    ("newest", gettext_lazy("Newest first")),
-]
-SORT_ORDER = {
-    "match": ("-is_verified", "-created_at"),
-    "budget_low": ("budget", "-is_verified"),
-    "budget_high": ("-budget", "-is_verified"),
-    "newest": ("-created_at",),
-}
 
 
 def _my_profile(user):
@@ -73,38 +47,12 @@ class HomeView(ListView):
 
     def get_queryset(self):
         user = self.request.user
-        get = self.request.GET
+        self.search_form = SearchForm(self.request.GET)
+        sort = self.search_form.sort_order
         qs = Profile.objects.select_related("user", "preferred_area", "lifestyle")
-
         if user.is_authenticated:
             qs = qs.exclude(user=user)
-
-        q = get.get("q", "").strip()
-        if q:
-            qs = qs.filter(
-                Q(full_name__icontains=q) | Q(program__icontains=q) | Q(bio__icontains=q)
-            )
-
-        # Invalid filter values are ignored instead of causing errors
-        budget = get.get("budget", "")
-        if budget in BUDGET_RANGES:
-            low, high = BUDGET_RANGES[budget]
-            qs = qs.filter(budget__gte=low)
-            if high is not None:
-                qs = qs.filter(budget__lte=high)
-
-        lifestyle = get.get("lifestyle", "")
-        if lifestyle in dict(LifestylePreference.SLEEP):
-            qs = qs.filter(lifestyle__sleep_schedule=lifestyle)
-
-        area = get.get("area", "")
-        if area.isdigit() and len(area) <= 9:
-            qs = qs.filter(preferred_area_id=int(area))
-
-        sort = get.get("sort", "")
-        if sort not in SORT_ORDER:
-            sort = "match"
-        qs = qs.order_by(*SORT_ORDER[sort])
+        qs = self.search_form.filter(qs)
 
         if not user.is_authenticated:
             return qs[:GUEST_LIMIT]
@@ -128,15 +76,8 @@ class HomeView(ListView):
         params.pop("page", None)
         ctx.update(
             {
-                "areas": Area.objects.all(),
-                "budget_choices": BUDGET_CHOICES,
-                "lifestyle_choices": LifestylePreference.SLEEP,
-                "q": self.request.GET.get("q", ""),
-                "sel_budget": self.request.GET.get("budget", ""),
-                "sel_lifestyle": self.request.GET.get("lifestyle", ""),
-                "sel_area": self.request.GET.get("area", ""),
-                "sort_choices": SORT_CHOICES,
-                "sel_sort": self.request.GET.get("sort", ""),
+                "search_form": self.search_form,
+                "q": self.search_form.value("q"),
                 "querystring": params.urlencode(),
                 "has_profile": _my_profile(self.request.user) is not None,
                 "completeness": self._completeness(),
@@ -257,21 +198,11 @@ def saved_export(request):
 @member_required
 def compare_profiles(request):
     """Side-by-side table of exactly two profiles, chosen with ?ids=1&ids=2."""
-    ids = []
-    for raw in request.GET.getlist("ids"):
-        if raw.isdigit() and len(raw) <= 9 and int(raw) not in ids:
-            ids.append(int(raw))
-    if len(ids) != 2:
-        messages.info(request, _("Pick exactly two profiles from your shortlist to compare."))
+    form = CompareForm(request.GET)
+    if not form.is_valid():
+        messages.info(request, form.errors["ids"][0])
         return redirect("saved_list")
-
-    found = {
-        p.pk: p
-        for p in Profile.objects.select_related("user", "preferred_area", "lifestyle").filter(pk__in=ids)
-    }
-    if len(found) != 2:
-        raise Http404("Profile not found")
-    profiles = [found[i] for i in ids]
+    profiles = form.get_profiles()
     mine = _my_profile(request.user)
 
     def life(p, method):

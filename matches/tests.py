@@ -301,3 +301,36 @@ class InfoPagesTests(TestCase):
         html = self.client.get(reverse("home")).content.decode()
         for name in ("about", "team", "faq", "contact"):
             self.assertIn(reverse(name), html, name)
+
+
+class FooterTests(TestCase):
+    """The footer has popular areas and a working newsletter sign-up."""
+
+    def test_footer_lists_popular_areas_with_links(self):
+        from profiles.models import Area
+        busy = Area.objects.create(name="Downtown")
+        Area.objects.create(name="Empty Area")
+        user = User.objects.create_user("a@example.com", PASSWORD)
+        Profile.objects.create(user=user, full_name="A", budget=700, preferred_area=busy)
+        page = self.client.get(reverse("about"))
+        self.assertContains(page, "Popular areas")
+        self.assertContains(page, f'{reverse("home")}?area={busy.pk}')
+        self.assertNotContains(page, "Empty Area")
+
+    def test_newsletter_sign_up(self):
+        from .models import NewsletterSubscriber
+        response = self.client.post(reverse("newsletter_subscribe"), {"email": " New@Example.com ", "next": reverse("about")})
+        self.assertRedirects(response, reverse("about"))
+        self.assertEqual(NewsletterSubscriber.objects.get().email, "new@example.com")
+        self.client.post(reverse("newsletter_subscribe"), {"email": "new@example.com"})  # twice is fine
+        self.assertEqual(NewsletterSubscriber.objects.count(), 1)
+
+    def test_newsletter_rejects_bad_email_and_outside_redirect(self):
+        from .models import NewsletterSubscriber
+        response = self.client.post(reverse("newsletter_subscribe"), {"email": "not-an-email", "next": "https://evil.example/"})
+        self.assertRedirects(response, reverse("landing"))
+        self.assertEqual(NewsletterSubscriber.objects.count(), 0)
+        self.assertEqual(self.client.get(reverse("newsletter_subscribe")).status_code, 405)
+
+    def test_footer_has_no_dead_links(self):
+        self.assertNotContains(self.client.get(reverse("about")), 'href="#"')
