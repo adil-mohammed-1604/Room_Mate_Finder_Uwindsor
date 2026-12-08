@@ -4,7 +4,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("", views.HomeView.as_view(), name="home"),
+    path("", views.landing, name="landing"),
+    path("browse/", views.HomeView.as_view(), name="home"),
     path("profile/<int:pk>/", views.ProfileDetailView.as_view(), name="profile_detail"),
     path("saved/", views.saved_list, name="saved_list"),
     path("saved/export.csv", views.saved_export, name="saved_export"),

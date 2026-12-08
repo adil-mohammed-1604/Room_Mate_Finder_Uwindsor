@@ -15,6 +15,7 @@ urlpatterns = [
     path("requests/<int:pk>/accept/", views.accept_request, name="accept_request"),
     path("requests/<int:pk>/decline/", views.decline_request, name="decline_request"),
     path("requests/<int:pk>/withdraw/", views.withdraw_request, name="withdraw_request"),
+    path("newsletter/", views.newsletter_subscribe, name="newsletter_subscribe"),
     path("faq/", TemplateView.as_view(template_name="faq.html"), name="faq"),
 
 ]

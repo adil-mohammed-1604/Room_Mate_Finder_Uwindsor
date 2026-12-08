@@ -234,34 +234,38 @@ class AdminUserTests(TestCase):
         self.boss = User.objects.create_superuser("boss@example.com", PASSWORD)
         self.client.login(username="boss@example.com", password=PASSWORD)
 
-    def test_admin_login_uses_email(self):
+    def test_admin_login_uses_email_on_the_site_login_page(self):
         self.client.logout()
         response = self.client.post(
-            "/admin/login/", {"username": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
+            reverse("login"), {"email": "boss@example.com", "password": PASSWORD, "next": "/admin/"}
         )
         self.assertRedirects(response, "/admin/", fetch_redirect_response=False)
 
     def test_students_cannot_use_the_admin(self):
         make_user("nazim", with_profile=False)
         self.client.logout()
-        response = self.client.post(
-            "/admin/login/", {"username": "nazim@example.com", "password": PASSWORD, "next": "/admin/"}
-        )
-        self.assertEqual(response.status_code, 200)
+        self.client.login(username="nazim@example.com", password=PASSWORD)
+        self.assertEqual(self.client.get("/admin/").status_code, 403)
 
-    def test_user_list_search_and_change_pages_load(self):
+    def test_guests_are_sent_to_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_user_list_search_and_edit_pages_load(self):
         make_user("nazim", with_profile=False)
-        self.assertContains(self.client.get("/admin/accounts/user/?q=nazim"), "nazim@example.com")
-        change = f"/admin/accounts/user/{self.boss.pk}/change/"
-        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertContains(self.client.get("/admin/users/?q=nazim"), "nazim@example.com")
+        self.assertEqual(self.client.get(f"/admin/users/{self.boss.pk}/edit/").status_code, 200)
 
     def test_admin_can_add_a_user_with_email_and_password(self):
         response = self.client.post(
-            "/admin/accounts/user/add/",
-            {"email": "added@example.com", "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"},
+            "/admin/users/add/",
+            {"email": "added@example.com", "is_active": "on",
+             "password1": "Sup3r-secret-pw", "password2": "Sup3r-secret-pw"},
         )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(User.objects.get(email="added@example.com").check_password("Sup3r-secret-pw"))
+        added = User.objects.get(email="added@example.com")
+        self.assertTrue(added.check_password("Sup3r-secret-pw"))
+        self.assertNotEqual(added.password, "Sup3r-secret-pw")  # stored hashed
 
 
 @FAST
@@ -422,7 +426,7 @@ class VerificationTests(TempFilesMixin, TestCase):
         doc = VerificationDocument.objects.get()
         self.assertEqual(self.client.get("/media/" + doc.student_id.name).status_code, 404)
 
-    def test_only_staff_can_open_student_id(self):
+    def test_only_superusers_can_open_student_id(self):
         self.upload(make_png("id.png"))
         doc = VerificationDocument.objects.get()
         url = reverse("private_document", args=[doc.pk])
@@ -438,14 +442,15 @@ class VerificationTests(TempFilesMixin, TestCase):
         doc = VerificationDocument.objects.get()
         User.objects.create_superuser("boss@example.com", PASSWORD)
         self.client.login(username="boss@example.com", password=PASSWORD)
-        url = reverse("admin:accounts_verificationdocument_changelist")
-        self.client.post(url, {"action": "approve_documents", "_selected_action": [doc.pk]})
+        approve = reverse("panel:action", args=["verifications", doc.pk, "approve"])
+        reject = reverse("panel:action", args=["verifications", doc.pk, "reject"])
+        self.client.post(approve)
         self.profile.refresh_from_db()
         doc.refresh_from_db()
         self.assertTrue(self.profile.is_verified)
         self.assertEqual(doc.status, "approved")
         self.assertIsNotNone(doc.reviewed_at)
-        self.client.post(url, {"action": "reject_documents", "_selected_action": [doc.pk]})
+        self.client.post(reject)
         self.profile.refresh_from_db()
         self.assertFalse(self.profile.is_verified)
 
@@ -474,9 +479,181 @@ class PasswordResetTests(TestCase):
         self.assertEqual(len(message.alternatives), 1)
         link = [w for w in message.body.split() if "/reset/" in w][0]
         path = "/" + link.split("/", 3)[3]
-        page = self.client.get(path)
+        page = self.client.get(path, follow=True)
         self.assertContains(page, "Choose a new password")
-        response = self.client.post(path, {"new_password1": "Brand-new-pass-77", "new_password2": "Brand-new-pass-77"})
-        self.assertRedirects(response, reverse("password_reset_complete"))
+        form_url = page.redirect_chain[-1][0]
+        self.client.post(form_url, {"new_password1": "Brand-new-pass-77", "new_password2": "Brand-new-pass-77"})
         self.assertTrue(self.client.login(username="nazim@example.com", password="Brand-new-pass-77"))
-        self.assertContains(self.client.get(path), "Link no longer valid")
+        self.assertContains(self.client.get(path, follow=True), "Link no longer valid")
+
+
+@FAST
+class AuthFormTests(TestCase):
+    """The login, sign-up and reset forms post to normal pages (no JSON API)."""
+
+    def test_no_json_api_left(self):
+        for path in ("/accounts/api/login/", "/accounts/api/signup/", "/accounts/api/me/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        for name in ("login", "signup", "password_reset"):
+            self.assertNotContains(self.client.get(reverse(name)), "data-api-url")
+
+    def test_login_ignores_outside_redirect(self):
+        make_user("nazim", with_profile=False)
+        r = self.client.post(reverse("login"), {"email": "nazim@example.com", "password": PASSWORD, "next": "https://evil.example/"})
+        self.assertRedirects(r, reverse("home"))
+
+    def test_forms_need_csrf(self):
+        from django.test import Client
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(reverse("login"), {"email": "a@b.com", "password": "b"}).status_code, 403)
+        self.assertEqual(strict.post(reverse("signup"), {"email": "a@b.com"}).status_code, 403)
+
+
+@FAST
+class GuestLoginTests(TestCase):
+    def guest(self):
+        self.assertRedirects(self.client.post(reverse("guest_login")), reverse("home"))
+        return User.objects.filter(is_guest=True).latest("date_joined")
+
+    def test_guest_button_creates_a_browse_only_account(self):
+        user = self.guest()
+        self.assertTrue(user.is_guest)
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.is_staff or user.is_superuser)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+
+    def test_guest_form_post_works_without_javascript(self):
+        response = self.client.post(reverse("guest_login"))
+        self.assertRedirects(response, reverse("home"))
+        self.assertTrue(User.objects.get().is_guest)
+
+    def test_guest_can_browse_and_open_profiles(self):
+        make_user("nazim")
+        self.guest()
+        self.assertEqual(self.client.get(reverse("home")).status_code, 200)
+        profile = User.objects.get(email="nazim@example.com").profile
+        page = self.client.get(reverse("profile_detail", args=[profile.pk]))
+        self.assertContains(page, "Guests can browse only")
+        self.assertNotContains(page, reverse("send_request", args=[profile.pk]))
+        self.assertEqual(self.client.get(reverse("history")).status_code, 200)
+
+    def test_guest_is_blocked_from_member_features(self):
+        make_user("nazim")
+        self.guest()
+        profile = User.objects.get(email="nazim@example.com").profile
+        for url in (reverse("profile_create"), reverse("verify_upload"), reverse("request_inbox"),
+                    reverse("saved_list"), reverse("compare_profiles"), reverse("send_request", args=[profile.pk])):
+            response = self.client.get(url)
+            self.assertRedirects(response, reverse("signup"), fetch_redirect_response=False, msg_prefix=url)
+        self.assertEqual(self.client.post(reverse("save_profile", args=[profile.pk])).status_code, 302)
+        from profiles.models import SavedProfile
+        self.assertEqual(SavedProfile.objects.count(), 0)
+
+    def test_guest_cannot_open_admin_or_student_ids(self):
+        self.guest()
+        self.assertEqual(self.client.get("/admin/").status_code, 403)
+
+    def test_guest_can_still_log_in_or_sign_up(self):
+        make_user("nazim", with_profile=False)
+        self.guest()
+        self.assertEqual(self.client.get(reverse("login")).status_code, 200)  # signed out of guest mode, no redirect
+        r = self.client.post(reverse("login"), {"email": "nazim@example.com", "password": PASSWORD})
+        self.assertRedirects(r, reverse("home"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(email="nazim@example.com").pk)
+        self.client.post(reverse("logout"))
+        self.guest()
+        self.assertEqual(self.client.get(reverse("signup")).status_code, 200)
+
+    def test_old_guest_accounts_are_cleaned_up(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        old = User.objects.create(email="guest-old@guest.invalid", is_guest=True)
+        User.objects.filter(pk=old.pk).update(date_joined=timezone.now() - timedelta(days=2))
+        self.guest()
+        self.assertFalse(User.objects.filter(pk=old.pk).exists())
+
+    def test_login_page_has_guest_button_and_nav_badge(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("guest_login"))
+        self.guest()
+        self.assertContains(self.client.get(reverse("home")), "badge text-bg-warning")
+
+
+@FAST
+class CustomAuthTests(TestCase):
+    """Our own login check, reset token and pages (accounts/auth.py)."""
+
+    def setUp(self):
+        self.user, _ = make_user("nazim", with_profile=False)
+
+    def test_backend_checks_email_and_password(self):
+        from django.contrib.auth import authenticate
+        self.assertEqual(authenticate(None, email=" NAZIM@example.com ", password=PASSWORD), self.user)
+        self.assertIsNone(authenticate(None, email="nazim@example.com", password="wrong"))
+        self.assertIsNone(authenticate(None, email="ghost@example.com", password=PASSWORD))
+        self.assertIsNone(authenticate(None, email="", password=PASSWORD))
+
+    def test_guest_cannot_log_in_with_a_password(self):
+        from django.contrib.auth import authenticate
+        from .guest import create_guest_user
+        guest = create_guest_user()
+        self.assertIsNone(authenticate(None, email=guest.email, password=""))
+
+    def test_reset_token_works_once_and_expires(self):
+        from .auth import check_reset_token, make_reset_token
+        token = make_reset_token(self.user)
+        self.assertTrue(check_reset_token(self.user, token))
+        self.assertFalse(check_reset_token(self.user, token + "x"))
+        self.assertFalse(check_reset_token(self.user, "garbage"))
+        self.assertFalse(check_reset_token(self.user, None))
+        with self.settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertFalse(check_reset_token(self.user, token))
+        self.user.set_password("Brand-new-pass-77")
+        self.user.save()
+        self.assertFalse(check_reset_token(self.user, token))
+
+    def test_reset_link_with_bad_token_is_refused(self):
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        for token in ("1-abc", "set-password"):
+            page = self.client.get(reverse("password_reset_confirm", args=[uid, token]))
+            self.assertContains(page, "Link no longer valid")
+        page = self.client.get(reverse("password_reset_confirm", args=["bad", "1-abc"]))
+        self.assertContains(page, "Link no longer valid")
+
+    def test_new_password_must_match_and_be_strong(self):
+        from .forms import SetNewPasswordForm
+        self.assertFalse(SetNewPasswordForm(self.user, {"new_password1": "Brand-new-pass-77", "new_password2": "other"}).is_valid())
+        self.assertFalse(SetNewPasswordForm(self.user, {"new_password1": "12345678", "new_password2": "12345678"}).is_valid())
+        self.assertTrue(SetNewPasswordForm(self.user, {"new_password1": "Brand-new-pass-77", "new_password2": "Brand-new-pass-77"}).is_valid())
+
+    def test_django_ready_made_auth_pages_are_not_used(self):
+        from django.urls import resolve
+        from . import views
+        self.assertIs(resolve(reverse("login")).func, views.login_view)
+        self.assertIs(resolve(reverse("password_reset")).func, views.password_reset_view)
+        self.assertEqual(self.client.get("/accounts/password_change/").status_code, 404)
+
+
+class ClassBasedViewTests(TestCase):
+    """Sign-up and profile create / edit / delete are Django class-based views."""
+
+    def test_views_are_class_based(self):
+        from django.urls import resolve
+        from django.views.generic import CreateView, DeleteView, FormView, UpdateView
+        from . import views
+        for name, cls, base in (("signup", views.SignUpView, FormView),
+                                ("profile_create", views.ProfileCreateView, CreateView),
+                                ("profile_edit", views.ProfileUpdateView, UpdateView),
+                                ("profile_delete", views.ProfileDeleteView, DeleteView)):
+            self.assertIs(resolve(reverse(name)).func.view_class, cls, name)
+            self.assertTrue(issubclass(cls, base), name)
+
+    @FAST
+    def test_profile_form_errors_keep_both_forms_on_the_page(self):
+        make_user("fresh", with_profile=False)
+        self.client.login(username="fresh@example.com", password=PASSWORD)
+        response = self.client.post(reverse("profile_create"), {**PROFILE_DATA, "budget": 0})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("lform", response.context)
+        self.assertContains(response, "Budget must be greater than 0.")

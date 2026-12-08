@@ -13,15 +13,22 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from accounts.admin import _sync_verified
 from accounts.models import User, VerificationDocument
 from matches.models import ContactMessage, RoommateRequest, VisitLog
 from profiles.models import Profile
 
 from .forms import UserPanelForm, make_form_class
 from .registry import CONFIG, SECTIONS
+
+def _sync_verified(profile):
+    """Give the Verified badge only while the profile has an approved student ID."""
+    profile.is_verified = profile.verification_documents.filter(status="approved").exists()
+    profile.save(update_fields=["is_verified"])
+
 
 PAGE_SIZE = 15
 CHART_DAYS = 14
@@ -35,25 +42,25 @@ STATUS_COLOURS = {"pending": "#f59e0b", "accepted": "#2EAD6B", "declined": "#d64
 
 # Bulk actions: name -> (label, icon, button style)
 BULK_ACTIONS = {
-    "approve": ("Approve", "bi-check-lg", "success"),
-    "reject": ("Reject", "bi-x-lg", "warning"),
-    "resolve": ("Mark resolved", "bi-check-lg", "success"),
-    "reopen": ("Reopen", "bi-arrow-counterclockwise", "secondary"),
-    "delete": ("Delete", "bi-trash", "danger"),
+    "approve": (gettext_lazy("Approve"), "bi-check-lg", "success"),
+    "reject": (gettext_lazy("Reject"), "bi-x-lg", "warning"),
+    "resolve": (gettext_lazy("Mark resolved"), "bi-check-lg", "success"),
+    "reopen": (gettext_lazy("Reopen"), "bi-arrow-counterclockwise", "secondary"),
+    "delete": (gettext_lazy("Delete"), "bi-trash", "danger"),
 }
 
 
 # ---------------------------------------------------------------- helpers
 
 def panel_required(view):
-    """Staff members and superusers only; everyone else is sent to log in or refused."""
+    """Superusers only; guests are sent to log in, everyone else is refused."""
 
     @wraps(view)
     def wrapper(request, *args, **kwargs):
         user = request.user
         if not user.is_authenticated:
             return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
-        if not (user.is_staff or user.is_superuser):
+        if not user.is_superuser:
             raise PermissionDenied
         return view(request, *args, **kwargs)
 
@@ -85,13 +92,13 @@ def safe_next(request, fallback):
 
 def field_label(model, name):
     """Column / row heading. Django's own fields come already translated; ours use the catalog."""
-    return (str(model._meta.get_field(name).verbose_name).capitalize())
+    return _(str(model._meta.get_field(name).verbose_name).capitalize())
 
 
 def filter_options(model, name):
     field = model._meta.get_field(name)
     if isinstance(field, models.BooleanField):
-        return [("1", "Yes"), ("0", "No")]
+        return [("1", _("Yes")), ("0", _("No"))]
     if field.choices:
         return list(field.choices)
     if field.is_relation:
@@ -128,28 +135,22 @@ def cell(obj, name, avatar=False):
 def row_actions(slug, obj):
     """Quick buttons shown at the end of each table row."""
     if slug == "verifications":
-        actions = [{"label": "View ID", "icon": "bi-eye", "url": reverse("private_document", args=[obj.pk]),
+        actions = [{"label": _("View ID"), "icon": "bi-eye", "url": reverse("private_document", args=[obj.pk]),
                     "style": "outline-secondary", "blank": True}]
         if obj.status != "approved":
-            actions.append({"label": "Approve", "icon": "bi-check-lg", "style": "success",
+            actions.append({"label": _("Approve"), "icon": "bi-check-lg", "style": "success",
                             "post": reverse("panel:action", args=[slug, obj.pk, "approve"])})
         if obj.status != "rejected":
-            actions.append({"label": "Reject", "icon": "bi-x-lg", "style": "danger",
+            actions.append({"label": _("Reject"), "icon": "bi-x-lg", "style": "danger",
                             "post": reverse("panel:action", args=[slug, obj.pk, "reject"])})
         return actions
     if slug == "messages":
         if obj.is_resolved:
-            return [{"label": "Reopen", "icon": "bi-arrow-counterclockwise", "style": "outline-secondary",
+            return [{"label": _("Reopen"), "icon": "bi-arrow-counterclockwise", "style": "outline-secondary",
                      "post": reverse("panel:action", args=[slug, obj.pk, "reopen"])}]
-        return [{"label": "Resolve", "icon": "bi-check-lg", "style": "success",
+        return [{"label": _("Resolve"), "icon": "bi-check-lg", "style": "success",
                  "post": reverse("panel:action", args=[slug, obj.pk, "resolve"])}]
     return []
-
-
-def check_user_target(request, slug, obj):
-    """Staff may not touch superusers."""
-    if slug == "users" and obj.is_superuser and not request.user.is_superuser:
-        raise PermissionDenied
 
 
 def line_chart(values, width=600, height=150, pad=10):
@@ -175,17 +176,17 @@ def dashboard(request):
         return {"label": label, "value": value, "icon": icon, "slug": slug, "new": new, "tone": tone}
 
     stats = [
-        stat("Users", User.objects.count(), "bi-people", "users",
+        stat(_("Users"), User.objects.count(), "bi-people", "users",
              User.objects.filter(date_joined__gte=week_ago).count(), "primary"),
-        stat("Profiles", Profile.objects.count(), "bi-person-lines-fill", "profiles",
+        stat(_("Profiles"), Profile.objects.count(), "bi-person-lines-fill", "profiles",
              Profile.objects.filter(created_at__gte=week_ago).count(), "info"),
-        stat("Verified", Profile.objects.filter(is_verified=True).count(), "bi-patch-check", "profiles",
+        stat(_("Verified"), Profile.objects.filter(is_verified=True).count(), "bi-patch-check", "profiles",
              None, "success"),
-        stat("Pending IDs", VerificationDocument.objects.filter(status="pending").count(),
+        stat(_("Pending IDs"), VerificationDocument.objects.filter(status="pending").count(),
              "bi-hourglass-split", "verifications", None, "warning"),
-        stat("Open messages", ContactMessage.objects.filter(is_resolved=False).count(),
+        stat(_("Open messages"), ContactMessage.objects.filter(is_resolved=False).count(),
              "bi-envelope-open", "messages", None, "danger"),
-        stat("Requests", RoommateRequest.objects.count(), "bi-people", "requests",
+        stat(_("Requests"), RoommateRequest.objects.count(), "bi-people", "requests",
              RoommateRequest.objects.filter(created_at__gte=week_ago).count(), "accent"),
     ]
 
@@ -240,20 +241,20 @@ def dashboard(request):
     activity = []
     for u in User.objects.order_by("-date_joined")[:6]:
         activity.append({"when": u.date_joined, "icon": "bi-person-plus", "tone": "primary",
-                         "text": "%(who)s joined" % {"who": u.email},
+                         "text": _("%(who)s joined") % {"who": u.email},
                          "url": reverse("panel:edit", args=["users", u.pk])})
     for r in RoommateRequest.objects.select_related("sender", "receiver").order_by("-created_at")[:6]:
         activity.append({"when": r.created_at, "icon": "bi-send", "tone": "accent",
-                         "text": "%(sender)s sent a request to %(receiver)s" % {
+                         "text": _("%(sender)s sent a request to %(receiver)s") % {
                              "sender": r.sender.email, "receiver": r.receiver.email},
                          "url": reverse("panel:edit", args=["requests", r.pk])})
     for m in ContactMessage.objects.order_by("-created_at")[:6]:
         activity.append({"when": m.created_at, "icon": "bi-envelope", "tone": "danger",
-                         "text": "%(name)s wrote: %(subject)s" % {"name": m.name, "subject": m.subject},
+                         "text": _("%(name)s wrote: %(subject)s") % {"name": m.name, "subject": m.subject},
                          "url": reverse("panel:edit", args=["messages", m.pk])})
     for d in VerificationDocument.objects.select_related("profile").order_by("-uploaded_at")[:6]:
         activity.append({"when": d.uploaded_at, "icon": "bi-patch-check", "tone": "warning",
-                         "text": "%(who)s uploaded a student ID" % {"who": str(d.profile)},
+                         "text": _("%(who)s uploaded a student ID") % {"who": str(d.profile)},
                          "url": reverse("panel:edit", args=["verifications", d.pk])})
     activity.sort(key=lambda item: item["when"], reverse=True)
 
@@ -278,7 +279,7 @@ def tab_options(config, model, params):
     if "tab_labels" in config:
         options = list(config["tab_labels"])
     elif isinstance(field, models.BooleanField):
-        options = [("1", "Yes"), ("0", "No")]
+        options = [("1", _("Yes")), ("0", _("No"))]
     else:
         options = list(field.choices)
 
@@ -291,7 +292,7 @@ def tab_options(config, model, params):
     base = params.copy()
     base.pop("page", None)
     base.pop(name, None)
-    tabs = [{"label": "All", "count": sum(counts.values()), "active": current == "",
+    tabs = [{"label": _("All"), "count": sum(counts.values()), "active": current == "",
              "qs": base.urlencode()}]
     for value, label in options:
         with_value = base.copy()
@@ -408,9 +409,9 @@ def model_create(request, slug):
                 obj = form.save()
                 after_save(slug, obj, form, True)
         except IntegrityError:
-            form.add_error(None, "That would duplicate an existing record.")
+            form.add_error(None, _("That would duplicate an existing record."))
         else:
-            messages.success(request, "Record created.")
+            messages.success(request, _("Record created."))
             return redirect("panel:list", slug=slug)
     context = panel_context(request, slug, config=config, form=form, creating=True, page_title=config["add"])
     return render(request, "panel/form.html", context)
@@ -422,7 +423,6 @@ def model_edit(request, slug, pk):
     if not config["can_edit"]:
         raise Http404
     obj = get_object_or_404(config["model"], pk=pk)
-    check_user_target(request, slug, obj)
     form_class = form_class_for(slug, config)
     form = form_class(request.POST or None, request.FILES or None, instance=obj, acting_user=request.user)
     if request.method == "POST" and form.is_valid():
@@ -431,14 +431,14 @@ def model_edit(request, slug, pk):
                 obj = form.save()
                 after_save(slug, obj, form, False)
         except IntegrityError:
-            form.add_error(None, ("That change would duplicate an existing record "
+            form.add_error(None, _("That change would duplicate an existing record "
                                    "(for example two active requests between the same people)."))
         else:
-            messages.success(request, "Record saved.")
+            messages.success(request, _("Record saved."))
             return redirect("panel:list", slug=slug)
     extra_links = []
     if slug == "verifications":
-        extra_links.append({"label": "Open student ID", "url": reverse("private_document", args=[obj.pk]),
+        extra_links.append({"label": _("Open student ID"), "url": reverse("private_document", args=[obj.pk]),
                             "icon": "bi-eye"})
     context = panel_context(request, slug, config=config, form=form, obj=obj, creating=False,
                             page_title=config["edit"], details=readonly_details(obj, config),
@@ -450,16 +450,15 @@ def model_edit(request, slug, pk):
 def model_delete(request, slug, pk):
     config = get_config(slug)
     obj = get_object_or_404(config["model"], pk=pk)
-    check_user_target(request, slug, obj)
     if slug == "users" and obj.pk == request.user.pk:
-        messages.error(request, "You cannot delete your own account from the panel.")
+        messages.error(request, _("You cannot delete your own account from the panel."))
         return redirect("panel:list", slug=slug)
     if request.method == "POST":
         profile = obj.profile if slug == "verifications" else None
         obj.delete()
         if profile:
             _sync_verified(profile)
-        messages.success(request, "Record deleted.")
+        messages.success(request, _("Record deleted."))
         return redirect("panel:list", slug=slug)
     context = panel_context(request, slug, config=config, obj=obj, page_title=config["delete"])
     return render(request, "panel/confirm_delete.html", context)
@@ -479,13 +478,13 @@ def row_action(request, slug, pk, action):
         obj.reviewed_at = timezone.now()
         obj.save()
         _sync_verified(obj.profile)
-        messages.success(request, "ID %(status)s for %(who)s." % {
+        messages.success(request, _("ID %(status)s for %(who)s.") % {
             "status": obj.get_status_display().lower(), "who": obj.profile})
     elif slug == "messages" and action in ("resolve", "reopen"):
         obj.is_resolved = action == "resolve"
         obj.save(update_fields=["is_resolved"])
-        messages.success(request, "Message marked as resolved." if obj.is_resolved
-                         else "Message reopened.")
+        messages.success(request, _("Message marked as resolved.") if obj.is_resolved
+                         else _("Message reopened."))
     else:
         raise Http404
     return redirect(safe_next(request, fallback))
@@ -503,14 +502,13 @@ def bulk_action(request, slug):
         raise Http404
     ids = [int(i) for i in request.POST.getlist("ids") if i.isdigit() and len(i) <= 9][:500]
     if not ids:
-        messages.info(request, "Tick at least one row first.")
+        messages.info(request, _("Tick at least one row first."))
         return redirect(safe_next(request, fallback))
 
     items = list(model.objects.filter(pk__in=ids))
     skipped = 0
     if action == "delete" and slug == "users":
-        allowed = [u for u in items if u.pk != request.user.pk
-                   and (request.user.is_superuser or not u.is_superuser)]
+        allowed = [u for u in items if u.pk != request.user.pk]
         skipped = len(items) - len(allowed)
         items = allowed
 
@@ -532,11 +530,9 @@ def bulk_action(request, slug):
         _sync_verified(profile)
 
     done = len(items)
-    messages.success(request, f"{done} record updated." if done == 1 else f"{done} records updated.")
+    messages.success(request, ngettext("%(n)d record updated.", "%(n)d records updated.", done) % {"n": done})
     if skipped:
-        messages.warning(
-            request,
-            f"{skipped} record was skipped (protected account)." if skipped == 1
-            else f"{skipped} records were skipped (protected accounts).",
-        )
+        messages.warning(request, ngettext("%(n)d record was skipped (protected account).",
+                                           "%(n)d records were skipped (protected accounts).", skipped)
+                         % {"n": skipped})
     return redirect(safe_next(request, fallback))

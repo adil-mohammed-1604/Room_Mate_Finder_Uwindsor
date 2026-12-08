@@ -1,9 +1,9 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en" data-bs-theme="{{ theme }}">
+{% load static i18n %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="{{ theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Overview{% endblock %} · {{ PANEL_THEME.brand_name }}</title>
+    <title>{% block title %}{% trans "Overview" %}{% endblock %} · {{ PANEL_THEME.brand_name }}</title>
     <script>
         if (!/(^|; )theme=/.test(document.cookie) && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) {
             document.documentElement.setAttribute("data-bs-theme", "dark");
@@ -21,9 +21,9 @@
             <span class="panel-logo"><i class="bi bi-house-heart-fill"></i></span>
             <span>{{ PANEL_THEME.brand_name }}</span>
         </a>
-        <nav class="panel-nav" aria-label="Main menu">
+        <nav class="panel-nav" aria-label="{% trans 'Main menu' %}">
             <a class="panel-link {% if not current_slug %}active{% endif %}" href="{% url 'panel:dashboard' %}">
-                <i class="bi bi-speedometer2"></i> Overview
+                <i class="bi bi-speedometer2"></i> {% trans "Overview" %}
             </a>
             {% for heading, items in sections %}
                 <div class="panel-heading">{{ heading }}</div>
@@ -35,25 +35,24 @@
             {% endfor %}
         </nav>
         <div class="panel-sidebar-foot">
-            <a class="panel-link" href="{% url 'home' %}"><i class="bi bi-box-arrow-up-left"></i> View site</a>
-            <a class="panel-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Django admin</a>
+            <a class="panel-link" href="{% url 'home' %}"><i class="bi bi-box-arrow-up-left"></i> {% trans "View site" %}</a>
         </div>
     </aside>
     <div class="panel-backdrop" onclick="document.getElementById('panelSidebar').classList.remove('open')"></div>
 
     <div class="panel-main">
         <header class="panel-topbar">
-            <button class="btn btn-sm panel-menu-btn" type="button" aria-label="Menu"
+            <button class="btn btn-sm panel-menu-btn" type="button" aria-label="{% trans 'Menu' %}"
                     onclick="document.getElementById('panelSidebar').classList.toggle('open')">
                 <i class="bi bi-list"></i>
             </button>
             <div class="ms-auto d-flex align-items-center gap-2">
                 <span class="panel-user d-none d-md-inline-flex"><span class="panel-avatar">{{ request.user.email|slice:":2"|upper }}</span> {{ request.user.email }}</span>
-                <button id="themeToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-label="Switch between light and dark mode" title="Light / dark mode"><i class="bi bi-moon-stars-fill"></i></button>
+                <button id="themeToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-label="{% trans 'Switch between light and dark mode' %}" title="{% trans 'Light / dark mode' %}"><i class="bi bi-moon-stars-fill"></i></button>
                 <form method="post" action="{% url 'logout' %}" class="d-inline">
                     {% csrf_token %}
                     <button class="btn btn-sm btn-outline-secondary" type="submit">
-                        <i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline">Logout</span>
+                        <i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline">{% trans "Logout" %}</span>
                     </button>
                 </form>
             </div>
@@ -63,7 +62,7 @@
             {% for message in messages %}
                 <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
                     {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans 'Close' %}"></button>
                 </div>
             {% endfor %}
             {% block content %}{% endblock %}

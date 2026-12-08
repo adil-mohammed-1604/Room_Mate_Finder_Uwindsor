@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}RoomMate Finder | University of Windsor{% endblock %}
+{% block head_extra %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,800;1,9..144,600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="{% static 'css/landing.css' %}" rel="stylesheet">
+{% endblock %}
+{% block content %}
+{# Landing page: a "campus noticeboard" look. All styles are in static/css/landing.css (no Bootstrap grid or cards here). #}
+<div class="nb">
+
+<nav class="nb-jump" aria-label="Sections">
+    <div class="nb-wrap">
+        <a href="#problem"><em>01</em> Problem</a><a href="#features"><em>02</em> Features</a><a href="#how"><em>03</em> How it works</a>
+        <a href="#architecture"><em>04</em> Architecture</a><a href="#testing"><em>05</em> Testing</a><a href="#future"><em>06</em> Future</a><a href="#team"><em>07</em> Team</a>
+    </div>
+</nav>
+
+{# ================= HERO ================= #}
+<header class="nb-hero">
+    <div class="nb-wrap nb-hero-grid">
+        <div class="nb-hero-text">
+            <p class="nb-kicker">UWindsor &nbsp;/&nbsp; COMP-8347 &nbsp;/&nbsp; Group 8</p>
+            <h1 class="nb-title">Live with someone you'll <mark>actually</mark> get along with.</h1>
+            <p class="nb-lede">Students are matched on how they live, not just where: budget, area, sleep schedule, cleanliness and more. Every profile gets a score you can read line by line, and contact details stay private until both sides say yes.</p>
+            <div class="nb-actions">
+                <a href="{% url 'home' %}" class="nb-btn">Browse roommates <i class="bi bi-arrow-right"></i></a>
+                {% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener" class="nb-link"><i class="bi bi-github"></i> Read the source</a>{% endif %}
+            </div>
+            <ul class="nb-facts">
+                <li>Verified students</li><li>Private by default</li><li>Free to use</li>
+            </ul>
+        </div>
+
+        <div class="nb-board" aria-hidden="true">
+            <article class="nb-card nb-card-1">
+                <span class="nb-tape"></span>
+                <div class="nb-card-top"><span class="nb-initials">AK</span><div><strong>Aisha Khan</strong><small>Computer Science</small></div></div>
+                <div class="nb-score">92<sup>%</sup></div>
+                <ul class="nb-tags"><li>$700/mo</li><li>Downtown</li><li>Early bird</li></ul>
+            </article>
+            <article class="nb-card nb-card-2">
+                <span class="nb-tape"></span>
+                <div class="nb-card-top"><span class="nb-initials">CL</span><div><strong>Chen Li</strong><small>Data Analytics</small></div></div>
+                <div class="nb-score">87<sup>%</sup></div>
+                <ul class="nb-tags"><li>$600/mo</li><li>Campus Area</li><li>Flexible</li></ul>
+            </article>
+            <article class="nb-card nb-card-3">
+                <span class="nb-pin"></span>
+                <p class="nb-note-title">Why 92%?</p>
+                <dl class="nb-why">
+                    <dt>Budget</dt><dd><i style="--w:96%"></i></dd>
+                    <dt>Sleep</dt><dd><i style="--w:100%"></i></dd>
+                    <dt>Cleanliness</dt><dd><i style="--w:75%"></i></dd>
+                    <dt>Pets</dt><dd><i style="--w:100%"></i></dd>
+                </dl>
+            </article>
+            <div class="nb-stamp">Request<br>accepted</div>
+        </div>
+    </div>
+    <p class="nb-wrap nb-caption">Sample profiles, for illustration.</p>
+</header>
+
+<div class="nb-ticker" aria-hidden="true">
+    <div><span>Budget</span><span>Preferred area</span><span>Sleep schedule</span><span>Cleanliness</span><span>Pets</span><span>Smoking</span><span>Guests</span><span>Budget</span><span>Preferred area</span><span>Sleep schedule</span><span>Cleanliness</span><span>Pets</span><span>Smoking</span><span>Guests</span></div>
+</div>
+
+{# ================= NUMBERS ================= #}
+<section class="nb-wrap nb-numbers" aria-label="Project in numbers">
+    <div><b>7</b><span>compatibility factors</span></div>
+    <div><b>241</b><span>automated tests</span></div>
+    <div><b>4</b><span>Django apps</span></div>
+    <div><b>0</b><span>external APIs for matching</span></div>
+</section>
+
+{% if demo_account and demo_account.password %}
+<div class="nb-wrap">
+    <div class="nb-demo">
+        <div><strong>Demo account for graders</strong><span>Email <code>{{ demo_account.email }}</code> &nbsp; Password <code>{{ demo_account.password }}</code></span></div>
+        <a href="{% url 'login' %}" class="nb-btn nb-btn-sm">Go to login <i class="bi bi-arrow-right"></i></a>
+    </div>
+</div>
+{% endif %}
+
+{# ================= 01 PROBLEM ================= #}
+<section id="problem" class="nb-sec">
+    <div class="nb-wrap nb-split">
+        <div class="nb-head">
+            <p class="nb-num">01 &mdash; The problem</p>
+            <h2>Finding a roommate shouldn't be a gamble.</h2>
+            <p>Students hunt for housing across Facebook groups, Kijiji posts and group chats. There's no way to compare people, and clashing habits often end in conflict and early move-outs.</p>
+        </div>
+        <ol class="nb-list">
+            <li><h3>Scattered listings</h3><p>Posts live in a dozen places, with no common format to compare.</p></li>
+            <li><h3>Mismatched habits</h3><p>Sleep schedule, cleanliness and guests come up only after moving in.</p></li>
+            <li><h3>Profiles you can't trust</h3><p>Nothing shows whether the person is a real student.</p></li>
+        </ol>
+    </div>
+</section>
+
+{# ================= 02 FEATURES ================= #}
+<section id="features" class="nb-sec nb-paper">
+    <div class="nb-wrap">
+        <div class="nb-head nb-head-wide">
+            <p class="nb-num">02 &mdash; Key features</p>
+            <h2>Built to answer one question: <em>will we get along?</em></h2>
+        </div>
+
+        <div class="nb-feature">
+            <div class="nb-feature-text">
+                <h3>A match score you can explain</h3>
+                <p>Budget, area, sleep schedule, cleanliness, pets, smoking and guests combine into a score out of 100. Every profile shows exactly which factors helped and which hurt.</p>
+                <ul class="nb-ticks"><li>Calculated in plain Python, no external APIs</li><li>Per-factor breakdown on every profile</li><li>Results ranked by best match</li></ul>
+            </div>
+            <div class="nb-sheet" aria-hidden="true">
+                <div class="nb-sheet-head"><span class="nb-initials nb-initials-lg">AK</span><div><strong>Aisha Khan</strong><small>Computer Science &middot; <b class="nb-verified">Verified student</b></small></div><span class="nb-big">92%</span></div>
+                <dl class="nb-why nb-why-lg">
+                    <dt>Budget <small>$700 vs $650</small></dt><dd><i style="--w:96%"></i></dd>
+                    <dt>Preferred area <small>Downtown vs Downtown</small></dt><dd><i style="--w:100%"></i></dd>
+                    <dt>Sleep schedule <small>Early bird vs Flexible</small></dt><dd><i class="warn" style="--w:60%"></i></dd>
+                    <dt>Cleanliness <small>4/5 vs 4/5</small></dt><dd><i style="--w:100%"></i></dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="nb-feature nb-feature-flip">
+            <div class="nb-feature-text">
+                <h3>Search, shortlist and compare</h3>
+                <p>Filter by keyword, budget, lifestyle and area, save the people you like, then put two side by side before you reach out.</p>
+                <ul class="nb-ticks"><li>Keyword search plus dropdown filters and sorting</li><li>Personal shortlist with CSV export</li><li>Side-by-side comparison table</li></ul>
+            </div>
+            <div class="nb-sheet" aria-hidden="true">
+                <table class="nb-table">
+                    <tr><th></th><th>Aisha Khan</th><th>Chen Li</th></tr>
+                    <tr><td>Match with you</td><td><b>92%</b></td><td><b>87%</b></td></tr>
+                    <tr><td>Budget</td><td>$700/month</td><td>$600/month</td></tr>
+                    <tr><td>Preferred area</td><td>Downtown</td><td>Campus Area</td></tr>
+                    <tr><td>Sleep schedule</td><td>Early bird</td><td>Flexible</td></tr>
+                    <tr><td>Smoking</td><td>No</td><td>No</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="nb-feature">
+            <div class="nb-feature-text">
+                <h3>Verified and private</h3>
+                <p>Upload a student ID and an administrator approves it, earning the Verified badge. The ID is stored outside public media, and email and phone appear only after a request is accepted.</p>
+                <ul class="nb-ticks"><li>Admin-reviewed student ID</li><li>Blurred photos for guests</li><li>Request, accept, decline or withdraw</li></ul>
+            </div>
+            <ol class="nb-path" aria-hidden="true">
+                <li><b>Sign up</b><small>Email &amp; password</small></li>
+                <li><b>Upload ID</b><small>Private storage</small></li>
+                <li><b>Verified</b><small>Staff approve</small></li>
+                <li><b>Request</b><small>Other side accepts</small></li>
+                <li><b>Contact</b><small>Details unlock</small></li>
+            </ol>
+        </div>
+    </div>
+</section>
+
+{# ================= 03 HOW IT WORKS ================= #}
+<section id="how" class="nb-sec">
+    <div class="nb-wrap">
+        <div class="nb-head nb-head-wide">
+            <p class="nb-num">03 &mdash; How it works</p>
+            <h2>From sign-up to roommate in four steps.</h2>
+        </div>
+        <ol class="nb-steps">
+            <li><h3>Sign up &amp; verify</h3><p>Create an account, add a photo and upload your student ID.</p></li>
+            <li><h3>Set preferences</h3><p>Budget, area, sleep schedule, cleanliness and pets.</p></li>
+            <li><h3>See match scores</h3><p>Profiles are ranked by how well they fit you.</p></li>
+            <li><h3>Send a request</h3><p>Once it's accepted, contact details are shared.</p></li>
+        </ol>
+    </div>
+</section>
+
+{# ================= 04 ARCHITECTURE ================= #}
+<section id="architecture" class="nb-sec nb-blueprint">
+    <div class="nb-wrap">
+        <div class="nb-head nb-head-wide">
+            <p class="nb-num">04 &mdash; System architecture</p>
+            <h2>How it is built.</h2>
+            <p>A server-rendered Django application split into four focused apps, one per area of responsibility.</p>
+        </div>
+        <div class="nb-arch" aria-label="Architecture diagram">
+            <div class="nb-layer"><span class="nb-layer-name">Presentation</span>
+                <ul><li>Django templates</li><li>Bootstrap 5 + custom CSS</li><li>Light / dark mode</li></ul></div>
+            <div class="nb-layer"><span class="nb-layer-name">Application &middot; Django 5.2</span>
+                <ul class="nb-apps">
+                    <li><b>accounts</b>own email login, profiles, ID upload</li>
+                    <li><b>profiles</b>search, matching, shortlist</li>
+                    <li><b>matches</b>requests, history, contact</li>
+                    <li><b>panel</b>admin dashboard at /admin/</li>
+                </ul></div>
+            <div class="nb-layer"><span class="nb-layer-name">Data</span>
+                <ul><li>SQLite</li><li>media/ &middot; photos</li><li>private_media/ &middot; student IDs</li><li>JSON fixtures</li></ul></div>
+        </div>
+        <p class="nb-stack">Python &middot; Django 5.2 &middot; SQLite &middot; Bootstrap 5 &middot; HTML / CSS / JS &middot; Git &amp; GitHub</p>
+    </div>
+</section>
+
+{# ================= 05 TESTING ================= #}
+<section id="testing" class="nb-sec">
+    <div class="nb-wrap nb-split">
+        <div class="nb-head">
+            <p class="nb-num">05 &mdash; Testing &amp; validation</p>
+            <h2>241 automated tests.</h2>
+            <p>Run everything with <code>python manage.py test</code>. Edge cases include empty searches, invalid filters, wrong logins, duplicate sign-ups, oversized uploads and duplicate requests.</p>
+            <ul class="nb-ticks">
+                <li>Student IDs readable by administrators only</li>
+                <li>Open-redirect protection on every <code>next</code> link</li>
+                <li>CSV formula-injection guard on exports</li>
+                <li>Database constraints block self and duplicate requests</li>
+            </ul>
+        </div>
+        <dl class="nb-chart">
+            <dt>accounts</dt><dd><i style="--w:100%"></i><b>76</b></dd>
+            <dt>admin panel</dt><dd><i style="--w:64%"></i><b>49</b></dd>
+            <dt>matches</dt><dd><i style="--w:55%"></i><b>42</b></dd>
+            <dt>site &amp; security</dt><dd><i style="--w:49%"></i><b>37</b></dd>
+            <dt>profiles</dt><dd><i style="--w:49%"></i><b>37</b></dd>
+        </dl>
+    </div>
+</section>
+
+{# ================= 06 FUTURE ================= #}
+<section id="future" class="nb-sec nb-paper">
+    <div class="nb-wrap">
+        <div class="nb-head nb-head-wide">
+            <p class="nb-num">06 &mdash; Reflection</p>
+            <h2>Limitations &amp; future scope.</h2>
+        </div>
+        <div class="nb-columns">
+            <div><h3>Today</h3><ul><li>SQLite and console email suit a demo, not production.</li><li>Verification is manual: an admin reviews each ID.</li><li>No in-app messaging yet.</li></ul></div>
+            <div><h3>With more time</h3><ul><li>In-app chat once a request is accepted.</li><li>Weighted preferences, so users choose what matters most.</li><li>PostgreSQL, real email delivery and cloud deployment.</li></ul></div>
+        </div>
+    </div>
+</section>
+
+{# ================= 07 TEAM ================= #}
+<section id="team" class="nb-sec">
+    <div class="nb-wrap">
+        <div class="nb-head nb-head-wide">
+            <p class="nb-num">07 &mdash; Team</p>
+            <h2>Group 8.</h2>
+        </div>
+        <ul class="nb-team">
+            <li><span class="nb-initials nb-initials-lg">MA</span><h3>Mohammed Adil</h3><p>Profiles, search and matching</p></li>
+            <li><span class="nb-initials nb-initials-lg">NF</span><h3>Nazim Ali Firdous</h3><p>Authentication and uploads</p></li>
+            <li><span class="nb-initials nb-initials-lg">AK</span><h3>Alyan Khowaja</h3><p>Requests, history and design</p></li>
+        </ul>
+        <p class="nb-credit">COMP-8347 Internet Applications and Distributed Systems &middot; University of Windsor &middot; Fall 2026.
+            Built with <a href="https://www.djangoproject.com/" target="_blank" rel="noopener">Django</a>,
+            <a href="https://getbootstrap.com/" target="_blank" rel="noopener">Bootstrap</a> and
+            <a href="https://icons.getbootstrap.com/" target="_blank" rel="noopener">Bootstrap Icons</a>.</p>
+    </div>
+</section>
+
+<section class="nb-cta">
+    <div class="nb-wrap">
+        <h2>See it in action.</h2>
+        <p>No account needed to browse. Sign up to see scores and send requests.</p>
+        <div class="nb-actions">
+            <a href="{% url 'home' %}" class="nb-btn nb-btn-ink">Browse roommates <i class="bi bi-arrow-right"></i></a>
+            {% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener" class="nb-link"><i class="bi bi-github"></i> View source code</a>{% endif %}
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}

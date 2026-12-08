@@ -1,4 +1,4 @@
-"""Tests for the staff panel workflow (tabs, sorting, bulk actions, dashboard, theme)."""
+"""Tests for the staff panel features."""
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -17,7 +17,7 @@ FAST = override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5Passw
 @FAST
 class PanelWorkflowTests(TestCase):
     def setUp(self):
-        self.staff = User.objects.create_user("staff@example.com", PASSWORD, is_staff=True)
+        self.staff = User.objects.create_user("staff@example.com", PASSWORD, is_superuser=True)
         self.boss = User.objects.create_superuser("boss@example.com", PASSWORD)
         self.client.login(username="staff@example.com", password=PASSWORD)
         self.u1, self.p1 = make_student("aisha")
@@ -79,11 +79,11 @@ class PanelWorkflowTests(TestCase):
         self.p1.refresh_from_db()
         self.assertFalse(self.p1.is_verified)
 
-    def test_bulk_delete_users_protects_self_and_superusers(self):
+    def test_bulk_delete_users_protects_self(self):
         response = self.client.post(reverse("panel:bulk", args=["users"]), {
             "action": "delete", "ids": [self.staff.pk, self.boss.pk, self.u1.pk]}, follow=True)
         self.assertTrue(User.objects.filter(pk=self.staff.pk).exists())
-        self.assertTrue(User.objects.filter(pk=self.boss.pk).exists())
+        self.assertFalse(User.objects.filter(pk=self.boss.pk).exists())
         self.assertFalse(User.objects.filter(pk=self.u1.pk).exists())
         self.assertContains(response, "skipped")
 
@@ -96,7 +96,7 @@ class PanelWorkflowTests(TestCase):
         response = self.client.post(reverse("panel:bulk", args=["users"]), {"action": "delete"}, follow=True)
         self.assertContains(response, "Tick at least one row first.")
 
-    def test_bulk_requires_staff(self):
+    def test_bulk_requires_superuser(self):
         self.client.logout()
         self.client.login(username="aisha@example.com", password=PASSWORD)
         self.assertEqual(self.client.post(reverse("panel:bulk", args=["users"]), {"action": "delete", "ids": [self.u2.pk]}).status_code, 403)

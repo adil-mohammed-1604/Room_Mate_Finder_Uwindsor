@@ -5,14 +5,15 @@ from django.db import models
 # Owner: Alyan Khowaja
 from django.conf import settings
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class RoommateRequest(models.Model):
     STATUS = [
-        ("pending", "Pending"),
-        ("accepted", "Accepted"),
-        ("declined", "Declined"),
-        ("withdrawn", "Withdrawn"),
+        ("pending", _("Pending")),
+        ("accepted", _("Accepted")),
+        ("declined", _("Declined")),
+        ("withdrawn", _("Withdrawn")),
     ]
 
     sender = models.ForeignKey(
@@ -72,3 +73,16 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.subject} from {self.name}"
+
+
+class NewsletterSubscriber(models.Model):
+    """An email address signed up from the newsletter box in the footer."""
+
+    email = models.EmailField(unique=True)
+    subscribed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-subscribed_at"]
+
+    def __str__(self):
+        return self.email

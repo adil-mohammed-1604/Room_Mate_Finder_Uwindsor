@@ -1,4 +1,4 @@
-"""Turns settings.PANEL_THEME into CSS variables for the staff panel and the /admin/ pages."""
+"""Turns settings.PANEL_THEME into CSS variables for the admin panel (/admin/)."""
 from django.conf import settings
 
 DEFAULT_THEME = {

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-
-{% block title %}Contact | RoomMate Finder{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Contact" %} | RoomMate Finder{% endblock %}
 {% block content %}
 <div class="container py-5" style="max-width: 600px;">
-    <h1 class="h3 mb-3">Contact us</h1>
+    <h1 class="h3 mb-3">{% trans "Contact us" %}</h1>
     <form method="post" novalidate>
         {% csrf_token %}
         {% for field in form %}
@@ -13,7 +13,7 @@
                 {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
             </div>
         {% endfor %}
-        <button type="submit" class="btn btn-coral">Send message</button>
+        <button type="submit" class="btn btn-coral">{% trans "Send message" %}</button>
     </form>
 </div>
 {% endblock %}

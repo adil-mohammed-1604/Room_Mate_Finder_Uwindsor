@@ -1,7 +1,7 @@
 # Owner: Alyan Khowaja
 import time
 
-SKIP_PREFIXES = ("/admin/", "/manage/", "/static/", "/media/", "/favicon")
+SKIP_PREFIXES = ("/admin/", "/static/", "/media/", "/favicon")
 
 
 class VisitTrackingMiddleware:

@@ -269,3 +269,52 @@ class ShortlistTests(TestCase):
             reverse("save_profile", args=[self.other_profile.pk]), {"next": "http://evil.example/"}
         )
         self.assertTrue(response["Location"].startswith("/profile/"))
+
+
+class LandingPageTests(TestCase):
+    def test_root_shows_the_landing_page(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "landing.html")
+        self.assertContains(response, "System architecture")
+
+    def test_launch_button_goes_to_browse(self):
+        self.assertContains(self.client.get("/"), reverse("home"))
+        self.assertEqual(reverse("home"), "/browse/")
+
+    def test_demo_account_hidden_until_configured(self):
+        self.assertNotContains(self.client.get("/"), "Demo account for graders")
+        with self.settings(DEMO_ACCOUNT={"email": "demo@example.com", "password": "pw-123"}):
+            self.assertContains(self.client.get("/"), "demo@example.com")
+
+
+class SearchAndCompareFormTests(TestCase):
+    """profiles/forms.py: the search bar and the compare picker are Django forms."""
+
+    def test_search_form_keeps_valid_values_and_drops_bad_ones(self):
+        from .forms import SearchForm
+        area = Area.objects.create(name="Downtown")
+        form = SearchForm({"q": " engineering ", "budget": "nope", "area": str(area.pk), "sort": "budget_low"})
+        self.assertEqual(form.value("q"), "engineering")
+        self.assertEqual(form.value("budget"), "")
+        self.assertEqual(form.value("area"), str(area.pk))
+        self.assertEqual(form.sort_order, "budget_low")
+        self.assertEqual(SearchForm({}).sort_order, "match")
+
+    def test_browse_page_renders_the_search_form(self):
+        Area.objects.create(name="Riverside")
+        response = self.client.get(reverse("home"), {"sort": "newest"})
+        self.assertIn("search_form", response.context)
+        self.assertContains(response, 'name="q"')
+        self.assertContains(response, ">Riverside</option>")
+        self.assertContains(response, '<option value="newest" selected>')
+
+    def test_compare_form_needs_exactly_two_ids(self):
+        from .forms import CompareForm
+        from django.http import QueryDict
+        self.assertFalse(CompareForm(QueryDict("ids=1")).is_valid())
+        self.assertFalse(CompareForm(QueryDict("ids=1&ids=1")).is_valid())
+        self.assertFalse(CompareForm(QueryDict("ids=x&ids=y")).is_valid())
+        form = CompareForm(QueryDict("ids=2&ids=1"))
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data["ids"], [2, 1])

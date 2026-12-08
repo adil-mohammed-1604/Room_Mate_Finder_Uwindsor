@@ -17,7 +17,7 @@ def make_profile(email, name):
 class PanelAccessTests(TestCase):
     def setUp(self):
         self.student = User.objects.create_user(email="s@example.com", password="Pass12345!")
-        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_staff=True)
+        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_superuser=True)
         self.boss = User.objects.create_superuser(email="boss@example.com", password="Pass12345!")
 
     def test_guest_is_sent_to_login(self):
@@ -30,17 +30,25 @@ class PanelAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("panel:dashboard")).status_code, 403)
         self.assertEqual(self.client.get(reverse("panel:list", args=["users"])).status_code, 403)
 
-    def test_staff_and_superuser_can_open_every_screen(self):
+    def test_staff_without_superuser_is_refused(self):
+        plain_staff = User.objects.create_user(email="ps@example.com", password="Pass12345!", is_staff=True)
+        self.client.force_login(plain_staff)
+        self.assertEqual(self.client.get(reverse("panel:dashboard")).status_code, 403)
+
+    def test_superuser_can_open_every_screen(self):
         from panel.registry import CONFIG
-        for account in (self.staff, self.boss):
-            self.client.force_login(account)
-            self.assertEqual(self.client.get(reverse("panel:dashboard")).status_code, 200)
-            for slug in CONFIG:
-                self.assertEqual(self.client.get(reverse("panel:list", args=[slug])).status_code, 200, slug)
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(reverse("panel:dashboard")).status_code, 200)
+        for slug in CONFIG:
+            self.assertEqual(self.client.get(reverse("panel:list", args=[slug])).status_code, 200, slug)
+
+    def test_panel_lives_at_admin_url(self):
+        self.assertEqual(reverse("panel:dashboard"), "/admin/")
+        self.assertEqual(self.client.get("/manage/").status_code, 404)
 
     def test_unknown_section_is_404(self):
         self.client.force_login(self.staff)
-        self.assertEqual(self.client.get("/manage/nothing/").status_code, 404)
+        self.assertEqual(self.client.get("/admin/nothing/").status_code, 404)
 
     def test_theme_colours_reach_the_page(self):
         self.client.force_login(self.staff)
@@ -49,15 +57,16 @@ class PanelAccessTests(TestCase):
         self.assertIn("--panel-primary:#123456", html)
         self.assertIn("My Admin", html)
 
-    def test_admin_pages_use_the_theme_too(self):
+    def test_admin_url_shows_the_panel(self):
         self.client.force_login(self.boss)
         html = self.client.get("/admin/").content.decode()
         self.assertIn("RoomMate Admin", html)
+        self.assertIn("panel-sidebar", html)
 
 
 class PanelUsersTests(TestCase):
     def setUp(self):
-        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_staff=True)
+        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_superuser=True)
         self.boss = User.objects.create_superuser(email="boss@example.com", password="Pass12345!")
         self.client.force_login(self.staff)
 
@@ -76,17 +85,12 @@ class PanelUsersTests(TestCase):
         self.assertContains(response, "already exists")
         self.assertContains(response, "Password is required")
 
-    def test_staff_cannot_grant_superuser(self):
+    def test_superuser_can_grant_superuser(self):
         target = User.objects.create_user(email="t@example.com", password="Pass12345!")
         self.client.post(reverse("panel:edit", args=["users", target.pk]), {
             "email": "t@example.com", "is_active": "on", "is_superuser": "on"})
         target.refresh_from_db()
-        self.assertFalse(target.is_superuser)
-
-    def test_staff_cannot_edit_or_delete_superuser(self):
-        self.assertEqual(self.client.get(reverse("panel:edit", args=["users", self.boss.pk])).status_code, 403)
-        self.assertEqual(self.client.post(reverse("panel:delete", args=["users", self.boss.pk])).status_code, 403)
-        self.assertTrue(User.objects.filter(pk=self.boss.pk).exists())
+        self.assertTrue(target.is_superuser)
 
     def test_cannot_delete_yourself(self):
         self.client.post(reverse("panel:delete", args=["users", self.staff.pk]))
@@ -111,14 +115,14 @@ class PanelUsersTests(TestCase):
         response = self.client.get(reverse("panel:list", args=["users"]), {"q": "findme"})
         self.assertContains(response, "findme@example.com")
         self.assertNotContains(response, "boss@example.com")
-        response = self.client.get(reverse("panel:list", args=["users"]), {"is_staff": "0"})
+        response = self.client.get(reverse("panel:list", args=["users"]), {"is_superuser": "0"})
         self.assertContains(response, "findme@example.com")
         self.assertEqual(response.context["page"].paginator.count, 1)  # staff and boss are filtered out
 
 
 class PanelModerationTests(TestCase):
     def setUp(self):
-        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_staff=True)
+        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_superuser=True)
         self.client.force_login(self.staff)
         self.user, self.profile = make_profile("a@example.com", "Aisha")
 
@@ -206,7 +210,7 @@ class PanelModerationTests(TestCase):
 
 class PanelCrudTests(TestCase):
     def setUp(self):
-        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_staff=True)
+        self.staff = User.objects.create_user(email="staff@example.com", password="Pass12345!", is_superuser=True)
         self.client.force_login(self.staff)
 
     def test_area_create_edit_delete(self):
@@ -245,3 +249,13 @@ class PanelCrudTests(TestCase):
         response = self.client.get(reverse("panel:list", args=["users"]), {"page": 2})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Page 2 of 2")
+
+
+class PanelPasswordHashTests(TestCase):
+    def test_edit_form_shows_hash_summary_and_never_the_password(self):
+        boss = User.objects.create_superuser(email="boss@example.com", password="Pass12345!")
+        self.client.force_login(boss)
+        html = self.client.get(reverse("panel:edit", args=["users", boss.pk])).content.decode()
+        self.assertIn("Stored as a secure hash", html)
+        self.assertNotIn("Pass12345!", html)
+        self.assertNotEqual(boss.password, "Pass12345!")

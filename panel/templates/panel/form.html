@@ -1,5 +1,5 @@
 {% extends "panel/base.html" %}
-
+{% load i18n %}
 {% block title %}{{ page_title }}{% endblock %}
 {% block content %}
 <nav aria-label="breadcrumb">
@@ -18,7 +18,7 @@
                 <dt class="col-sm-3">{{ label }}</dt>
                 <dd class="col-sm-9">
                     {% if c.kind == "date" %}{{ c.value|date:"DATETIME_FORMAT" }}
-                    {% elif c.kind == "bool" %}{% if c.value %}Yes{% else %}No{% endif %}
+                    {% elif c.kind == "bool" %}{% if c.value %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}
                     {% elif c.kind == "badge" %}<span class="badge text-bg-{{ c.colour }}">{{ c.value }}</span>
                     {% else %}{{ c.value|linebreaksbr }}{% endif %}
                 </dd>
@@ -49,8 +49,8 @@
             </div>
         {% endfor %}
         <div class="d-flex gap-2">
-            <button class="btn btn-panel" type="submit"><i class="bi bi-check-lg"></i> Save</button>
-            <a class="btn btn-outline-secondary" href="{% url 'panel:list' current_slug %}">Cancel</a>
+            <button class="btn btn-panel" type="submit"><i class="bi bi-check-lg"></i> {% trans "Save" %}</button>
+            <a class="btn btn-outline-secondary" href="{% url 'panel:list' current_slug %}">{% trans "Cancel" %}</a>
         </div>
     </form>
 </div></div>

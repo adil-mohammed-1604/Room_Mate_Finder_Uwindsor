@@ -5,14 +5,11 @@ without editing this file (which helps avoid merge conflicts).
 """
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
-    path("manage/", include("panel.urls")),
-    path("admin/", admin.site.urls),
-    # Our own login, signup, logout and password reset views (see accounts/views.py)
-    path("accounts/", include("accounts.urls")),
+    path("admin/", include("panel.urls")),  # the one admin site, superusers only
+    path("accounts/", include("accounts.urls")),  # our own login, sign-up and password reset
     path("matches/", include("matches.urls")),
     path("", include("profiles.urls")),
 ]

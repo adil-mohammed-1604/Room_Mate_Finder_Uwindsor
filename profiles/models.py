@@ -4,6 +4,7 @@ from django.db import models
 # Owner: Mohammed Adil
 from django.conf import settings
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class Area(models.Model):
@@ -25,7 +26,7 @@ class Profile(models.Model):
     program = models.CharField(max_length=120, blank=True)
     bio = models.TextField(blank=True)
     phone = models.CharField(max_length=20, blank=True)  # shown only after a request is accepted
-    budget = models.PositiveIntegerField(help_text="Monthly budget in CAD")
+    budget = models.PositiveIntegerField(help_text=_("Monthly budget in CAD"))
     preferred_area = models.ForeignKey(
         Area, on_delete=models.SET_NULL, null=True, blank=True, related_name="profiles"
     )
